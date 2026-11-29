@@ -11,7 +11,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Version 0.1.0. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. Checking them automatically on a schedule is the next step.
+> Work in progress. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Reacting when a monitor goes down is the next step.
 
 ## The assignment
 
@@ -74,6 +74,8 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | PUT | `/api/monitors/{id}` | Replaces a monitor | 200, 400, 404 |
 | DELETE | `/api/monitors/{id}` | Deletes a monitor | 204, 404 |
 | POST | `/api/monitors/{id}/check` | Calls the monitor's URL now and returns the result | 200, 404 |
+| GET | `/api/monitors/{id}/checks` | Lists the monitor's most recent checks, newest first; accepts an optional `limit` from 1 to 100 (default 20) | 200, 400, 404 |
+| GET | `/api/monitors/{id}/uptime` | Returns the uptime percentage, the average response time and the last check | 200, 404 |
 
 A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. A URL that breaks one of the [security](#security) rules is refused with `400`.
 
@@ -94,6 +96,19 @@ The check endpoint answers `200` whether the URL is up or down. The result is in
 
 The application starts with one sample monitor, with id 1, that watches the application's own `/hello` endpoint. Checking it makes the application call itself over HTTP, so it works without an internet connection.
 
+## Automatic checks and history
+
+Once the application is running, it checks every monitor on its own: a monitor is checked as soon as it is created, and again each time its `intervalSeconds` have passed since its last check. The sample monitor is therefore checked once a minute.
+
+Every check is stored, whether it was automatic or requested with `POST /api/monitors/{id}/check`:
+
+- `GET /api/monitors/{id}/checks` lists the most recent ones, newest first.
+- `GET /api/monitors/{id}/uptime` sums them up: `totalChecks`, `upChecks`, `uptimePercent` (from 0 to 100, rounded to two decimals), `averageResponseTimeMillis` (over the checks that got an answer) and `lastCheck`. Before the first check, `uptimePercent` and `lastCheck` are `null`.
+
+Deleting a monitor deletes its history too. The history is kept in the in-memory database, so it is cleared when the application stops.
+
+Monitors are checked one after another. A URL that does not answer holds up the round for at most the 10-second limit, so the other monitors may be checked a few seconds late. Automatic checks can be switched off with `uptime.scheduler-enabled=false`.
+
 ## How to call the endpoints
 
 With the application running, open `http://localhost:8080/hello` in a browser, or use `curl`:
@@ -112,6 +127,16 @@ Check the sample monitor. The application calls its own `/hello` endpoint and re
 
 ```bash
 curl -X POST http://localhost:8080/api/monitors/1/check
+```
+
+List the sample monitor's stored checks, then its uptime. Both include the automatic checks, so the numbers grow while the application runs:
+
+```bash
+curl "http://localhost:8080/api/monitors/1/checks?limit=5"
+```
+
+```bash
+curl http://localhost:8080/api/monitors/1/uptime
 ```
 
 Create a monitor. It gets id 2:
@@ -154,6 +179,12 @@ curl -X POST http://localhost:8080/api/monitors -H "Content-Type: application/js
 
 ```bash
 curl -X POST http://localhost:8080/api/monitors/999/check
+```
+
+A `limit` outside 1 to 100 also returns `400`, naming the parameter:
+
+```bash
+curl "http://localhost:8080/api/monitors/1/checks?limit=0"
 ```
 
 The same calls are in [`requests.http`](requests.http). IntelliJ IDEA Ultimate and the REST Client extension for VS Code can open that file and send each request with one click.
@@ -202,7 +233,7 @@ The code is in `src/main/java/io/github/sanadhamadd/uptimemonitor`, with one pac
 | ------- | ------------- |
 | `hello` | The `/hello` endpoint |
 | `monitor` | Monitors: the entity, its repository, service and controller, and the request and response records |
-| `check` | Health checks: the abstract `HealthCheck`, its two subclasses, the result, the check endpoint, and the HTTP client the checks use |
+| `check` | Health checks: the abstract `HealthCheck`, its two subclasses, the result, the stored history and uptime, the automatic checks, the check endpoints, and the HTTP client the checks use |
 | `security` | The URL guard, the blocked address ranges and the optional API key |
 | `error` | Turning exceptions into HTTP error responses |
 
@@ -218,9 +249,9 @@ A request passes through three layers: a controller receives the HTTP call, a se
 | Polymorphism | `CheckService` calls `run` on a `HealthCheck` without needing to know which subclass it is |
 | Interfaces | `MonitorRepository` is an interface that extends `JpaRepository`; `SampleMonitorLoader` implements `ApplicationRunner`; `HostResolver` is a functional interface that tests replace with a lambda |
 | Custom exceptions | `MonitorNotFoundException` and `InvalidMonitorException`, turned into `404` and `400` responses by `ApiExceptionHandler` |
-| Collections and generics | `List<Monitor>` in `MonitorService`, `Map<String, String>` in `ApiExceptionHandler`, `JpaRepository<Monitor, Long>` |
-| Lambda expressions | `orElseThrow(() -> ...)` in `MonitorService`, `map(MonitorResponse::from)` in `MonitorController` |
-| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody` |
+| Collections and generics | `List<Monitor>` in `MonitorService`, `Map<String, String>` in `ApiExceptionHandler`, `Optional<CheckRecord>` in `CheckScheduler`, `JpaRepository<Monitor, Long>` |
+| Lambda expressions and streams | `orElseThrow(() -> ...)` in `MonitorService`, `map(MonitorResponse::from)` in `MonitorController`, and `filter`, `count` and `mapToLong(...).average()` to work out the uptime in `UptimeSummary` |
+| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody`; `@Scheduled` for the automatic checks in `CheckScheduler` |
 | Maven | Dependencies and the build are defined in `pom.xml`; `./mvnw package` produces a runnable jar |
 
 ## Test
@@ -228,6 +259,10 @@ A request passes through three layers: a controller receives the HTTP call, a se
 ```bash
 ./mvnw verify
 ```
+
+This also writes a test coverage report with [JaCoCo](https://www.jacoco.org/jacoco/) to `target/site/jacoco/index.html`; open it in a browser.
+
+The tests switch the automatic checks off (in `src/test/resources/config/application.properties`) and run checks themselves, so their results do not depend on timing.
 
 ## Continuous integration
 
