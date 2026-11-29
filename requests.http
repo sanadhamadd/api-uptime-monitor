@@ -23,6 +23,12 @@ GET {{host}}/api/monitors
 ### Check the sample monitor: the application calls its own /hello endpoint
 POST {{host}}/api/monitors/1/check
 
+### The sample monitor's stored checks, newest first (automatic checks included)
+GET {{host}}/api/monitors/1/checks?limit=5
+
+### The sample monitor's uptime
+GET {{host}}/api/monitors/1/uptime
+
 ### Create a monitor (it gets id 2)
 POST {{host}}/api/monitors
 Content-Type: application/json
@@ -68,3 +74,6 @@ Content-Type: application/json
 
 ### Unknown monitor: 404
 POST {{host}}/api/monitors/999/check
+
+### A limit outside 1 to 100: 400, naming the parameter
+GET {{host}}/api/monitors/1/checks?limit=0
