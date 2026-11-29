@@ -150,6 +150,17 @@ class CheckHistoryTests {
         assertEquals(0, checkRecordRepository.count());
     }
 
+    @Test
+    void theSchedulerChecksDueMonitorsOnlyOncePerInterval() {
+        save("/hello", null);
+        save("/no-such-page", null);
+        CheckScheduler scheduler = new CheckScheduler(monitorService, checkService, checkRecordRepository);
+
+        assertEquals(2, scheduler.checkDueMonitors());
+        assertEquals(0, scheduler.checkDueMonitors());
+        assertEquals(2, checkRecordRepository.count());
+    }
+
     private String url(String path) {
         return "http://localhost:" + port + path;
     }
