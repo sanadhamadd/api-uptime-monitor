@@ -10,23 +10,33 @@ package io.github.sanadhamadd.uptimemonitor.check;
 import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
+import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
+import io.github.sanadhamadd.uptimemonitor.notify.Notifier;
 import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
 
-/** Checks monitors by calling their URLs over HTTP, and keeps every result. */
+/**
+ * Checks monitors by calling their URLs over HTTP, keeps every result, and
+ * tells the notifiers when a monitor goes down or comes back up.
+ */
 @Service
 public class CheckService {
+
+    private static final Logger log = LoggerFactory.getLogger(CheckService.class);
 
     private final MonitorService monitorService;
     private final RestClient restClient;
     private final UrlGuard urlGuard;
     private final CheckLimits limits;
     private final CheckRecordRepository checkRecordRepository;
+    private final List<Notifier> notifiers;
 
     /**
      * The RestClient comes from {@link CheckClientConfig}: it only connects to
@@ -35,12 +45,13 @@ public class CheckService {
      */
     public CheckService(MonitorService monitorService, RestClient checkRestClient,
                         UrlGuard urlGuard, UptimeProperties properties,
-                        CheckRecordRepository checkRecordRepository) {
+                        CheckRecordRepository checkRecordRepository, List<Notifier> notifiers) {
         this.monitorService = monitorService;
         this.restClient = checkRestClient;
         this.urlGuard = urlGuard;
         this.limits = CheckLimits.from(properties);
         this.checkRecordRepository = checkRecordRepository;
+        this.notifiers = notifiers;
     }
 
     /** Checks the monitor with this id once, stores the outcome and returns it. */
@@ -48,7 +59,25 @@ public class CheckService {
         Monitor monitor = monitorService.findById(monitorId);
         CheckResult result = run(monitor);
         checkRecordRepository.save(new CheckRecord(monitor, result));
+        monitorService.recordStatus(monitor, result.isUp(), result.getMessage(), result.getCheckedAt())
+                .ifPresent(this::tellNotifiers);
         return result;
+    }
+
+    /**
+     * Passes a status change to every notifier. Each one is called through the
+     * Notifier interface, so this method does not know or care how it sends the
+     * news. A notifier that fails must not stop the others or the check.
+     */
+    private void tellNotifiers(StatusChange change) {
+        for (Notifier notifier : notifiers) {
+            try {
+                notifier.notify(change);
+            } catch (RuntimeException exception) {
+                log.warn("{} could not send the change of monitor {}",
+                        notifier.getClass().getSimpleName(), change.monitorId(), exception);
+            }
+        }
     }
 
     /** The newest stored checks of a monitor, newest first. */

@@ -9,6 +9,8 @@ package io.github.sanadhamadd.uptimemonitor.monitor;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -16,6 +18,7 @@ import jakarta.persistence.Table;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Instant;
 
 /**
  * A URL that the application watches.
@@ -26,6 +29,9 @@ import java.net.URISyntaxException;
  *
  * The expected keyword is optional. When it is set, the monitored page must
  * contain that text to count as up.
+ *
+ * The status says whether the URL was up at the most recent check. Only the
+ * checks change it, through {@link MonitorService#recordStatus}.
  */
 @Entity
 @Table(name = "monitors")
@@ -46,6 +52,10 @@ public class Monitor {
     private int intervalSeconds;
     @Column(length = MAX_KEYWORD_LENGTH)
     private String expectedKeyword;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private MonitorStatus status = MonitorStatus.UNKNOWN;
+    private Instant statusChangedAt;
 
     /** Required by JPA. Application code uses the public constructor. */
     protected Monitor() {
@@ -116,9 +126,18 @@ public class Monitor {
         return expectedKeyword;
     }
 
+    public MonitorStatus getStatus() {
+        return status;
+    }
+
+    /** Returns when the status last changed, or null when the monitor has not been checked. */
+    public Instant getStatusChangedAt() {
+        return statusChangedAt;
+    }
+
     @Override
     public String toString() {
-        return String.format("Monitor[id=%d, name='%s', url='%s', intervalSeconds=%d]",
-                id, name, url, intervalSeconds);
+        return String.format("Monitor[id=%d, name='%s', url='%s', intervalSeconds=%d, status=%s]",
+                id, name, url, intervalSeconds, status);
     }
 }
