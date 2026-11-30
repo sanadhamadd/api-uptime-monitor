@@ -45,6 +45,8 @@ The application starts on `http://localhost:8080`. Stop it with `Ctrl+C`.
 
 `./mvnw spring-boot:run` starts the application with the `dev` profile, which lets checks call `localhost`. That is what the sample monitor and the examples below need; see [Security](#security).
 
+In IntelliJ IDEA, open the project folder, wait for Maven to finish loading, then pick **Uptime Monitor (dev)** in the run menu at the top of the window and click Run. That shared run configuration, in the `.run` folder, starts `UptimeMonitorApplication` with the `dev` profile. Running the `main` method another way starts the application without it, with the safe defaults described below.
+
 If port 8080 is already in use, start it on another port and use that port in the commands below:
 
 ```bash
