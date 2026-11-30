@@ -5,12 +5,14 @@ import java.time.Instant;
 /**
  * A monitor going down, or coming back up.
  *
- * @param message what the check that caused the change found
+ * @param alertContact who should hear about the change, or null when nobody is named
+ * @param message      what the check that caused the change found
  */
 public record StatusChange(
         Long monitorId,
         String monitorName,
         String url,
+        String alertContact,
         MonitorStatus from,
         MonitorStatus to,
         String message,

@@ -33,7 +33,15 @@ class LogNotifierTest {
     }
 
     private static StatusChange change(MonitorStatus from, MonitorStatus to, String message) {
-        return new StatusChange(3L, "Shop", "https://shop.example", from, to, message, Instant.now());
+        return new StatusChange(3L, "Shop", "https://shop.example", null, from, to, message, Instant.now());
+    }
+
+    @Test
+    void namesTheAlertContactWhenThereIsOne(CapturedOutput output) {
+        notifier.notify(new StatusChange(3L, "Shop", "https://shop.example", "ops@shop.example",
+                MonitorStatus.UP, MonitorStatus.DOWN, "Expected a 2xx status but got 503", Instant.now()));
+
+        assertTrue(output.getOut().contains("is DOWN: Expected a 2xx status but got 503 (alert for ops@shop.example)"));
     }
 }
 
