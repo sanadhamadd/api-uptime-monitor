@@ -11,7 +11,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Work in progress. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Reacting when a monitor goes down is the next step.
+> Work in progress. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Each monitor knows whether it is up or down; when that changes, the application says so in its log and, if set up, through a webhook. A status page shows every monitor at a glance.
 
 ## The assignment
 
@@ -20,7 +20,7 @@ This project was built for a Java course assignment: create a Spring Boot applic
 | The assignment asks for | Where to find it |
 | ----------------------- | ---------------- |
 | A Spring Boot application with Maven | [`pom.xml`](pom.xml) and [`UptimeMonitorApplication`](src/main/java/io/github/sanadhamadd/uptimemonitor/UptimeMonitorApplication.java) |
-| Serving an HTTP call | Three controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) |
+| Serving an HTTP call | Three controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) answer with JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) answers with an HTML page |
 | Calling an HTTP endpoint | From outside: the `curl` commands below and [`requests.http`](requests.http). From Java: [`HealthCheck`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/HealthCheck.java) calls a URL with Spring's `RestClient`, set up in [`CheckClientConfig`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckClientConfig.java) |
 | The application runs | One command, see [Run](#run) |
 | The endpoints are callable | See [How to call the endpoints](#how-to-call-the-endpoints) |
@@ -69,6 +69,7 @@ Started this way, the application uses the safe defaults: checks may not call `l
 
 | Method | Path | What it does | Responses |
 | ------ | ---- | ------------ | --------- |
+| GET | `/` | The status page: an HTML page listing every monitor, its status and uptime | 200 |
 | GET | `/hello` | Returns a greeting; accepts an optional `name` parameter | 200 |
 | GET | `/api/monitors` | Lists all monitors | 200 |
 | GET | `/api/monitors/{id}` | Returns one monitor | 200, 404 |
@@ -79,7 +80,7 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | GET | `/api/monitors/{id}/checks` | Lists the monitor's most recent checks, newest first; accepts an optional `limit` from 1 to 100 (default 20) | 200, 400, 404 |
 | GET | `/api/monitors/{id}/uptime` | Returns the uptime percentage, the average response time and the last check | 200, 404 |
 
-A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. A URL that breaks one of the [security](#security) rules is refused with `400`.
+A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them.
 
 When an API key is set, every `/api` call without it returns `401`; see [Security](#security).
 
@@ -110,6 +111,27 @@ Every check is stored, whether it was automatic or requested with `POST /api/mon
 Deleting a monitor deletes its history too. The history is kept in the in-memory database, so it is cleared when the application stops.
 
 Monitors are checked one after another. A URL that does not answer holds up the round for at most the 10-second limit, so the other monitors may be checked a few seconds late. Automatic checks can be switched off with `uptime.scheduler-enabled=false`.
+
+## Status, notifications and the status page
+
+A new monitor's `status` is `UNKNOWN`. Each check, automatic or requested, sets it to `UP` or `DOWN`, and `statusChangedAt` records when it last changed.
+
+When the status changes, every notifier is told. The first check of a new monitor only counts as a change when it finds the URL down, so starting the application does not report every monitor as "back up". Each notifier implements the [`Notifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/Notifier.java) interface:
+
+- [`LogNotifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/LogNotifier.java) is always on. It writes a warning to the application log when a monitor goes down and a note when it comes back up, for example `Monitor 2 'Missing page' is DOWN: Expected a 2xx status but got 404`.
+- [`WebhookNotifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/WebhookNotifier.java) is on when `uptime.webhook-url` is set. It sends each change as JSON in an HTTP POST to that URL, which can be a chat service's incoming webhook or any HTTP endpoint:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--uptime.webhook-url=https://example.com/my-webhook
+```
+
+```json
+{"monitorId": 2, "monitorName": "Missing page", "url": "http://localhost:8080/no-such-page", "from": "UNKNOWN", "to": "DOWN", "message": "Expected a 2xx status but got 404", "changedAt": "2026-11-30T09:17:13.930769Z"}
+```
+
+A notifier that fails, such as a webhook that cannot be reached, is logged and skipped; the check and the other notifiers carry on.
+
+Open `http://localhost:8080/` in a browser to see the status page. It lists every monitor's name, status, uptime, last response time and last check, and reloads itself every 30 seconds. It shows names but not URLs, because it stays open to anyone who can reach the application, even when an API key protects `/api`.
 
 ## How to call the endpoints
 
@@ -225,7 +247,9 @@ curl -H "X-API-Key: change-me" http://localhost:8080/api/monitors
 | `uptime.api-key` | not set | When set, `/api` calls must send it in the `X-API-Key` header |
 | `uptime.max-body-size` | `1MB` | The most of a page a check reads |
 | `uptime.request-deadline` | `10s` | The longest a whole check may take |
-| `uptime.connect-timeout`, `uptime.read-timeout` | `5s` | The longest a check waits to connect, and for each read |
+| `uptime.connect-timeout`, `uptime.read-timeout` | `5s` | The longest a check waits to connect, and for each read. The webhook uses the same limits |
+| `uptime.webhook-url` | not set | When set, every status change is sent to this URL; see [Status, notifications and the status page](#status-notifications-and-the-status-page) |
+| `uptime.scheduler-enabled` | `true` | When `false`, monitors are only checked on request |
 
 ## Project structure
 
@@ -238,6 +262,8 @@ The code is in `src/main/java/io/github/sanadhamadd/uptimemonitor`, with one pac
 | `check` | Health checks: the abstract `HealthCheck`, its two subclasses, the result, the stored history and uptime, the automatic checks, the check endpoints, and the HTTP client the checks use |
 | `security` | The URL guard, the blocked address ranges and the optional API key |
 | `error` | Turning exceptions into HTTP error responses |
+| `notify` | The `Notifier` interface and its two implementations, `LogNotifier` and `WebhookNotifier` |
+| `statuspage` | The status page's controller; its HTML template is in `src/main/resources/templates/status.html` |
 
 A request passes through three layers: a controller receives the HTTP call, a service holds the logic, and a repository stores the data.
 
@@ -248,12 +274,13 @@ A request passes through three layers: a controller receives the HTTP call, a se
 | Encapsulation | `Monitor` has private fields and no setters; it can only change through `update`, which checks every value. `CheckResult` is immutable |
 | Packages | One package per feature, listed above |
 | Inheritance and abstract classes | `StatusCodeCheck` and `KeywordCheck` extend the abstract class `HealthCheck` and implement its abstract method `evaluate` |
-| Polymorphism | `CheckService` calls `run` on a `HealthCheck` without needing to know which subclass it is |
-| Interfaces | `MonitorRepository` is an interface that extends `JpaRepository`; `SampleMonitorLoader` implements `ApplicationRunner`; `HostResolver` is a functional interface that tests replace with a lambda |
+| Polymorphism | `CheckService` calls `run` on a `HealthCheck` without needing to know which subclass it is, and calls `notify` on every `Notifier` in a `List<Notifier>` without knowing how each one sends the news |
+| Interfaces | `Notifier` is implemented by `LogNotifier` and `WebhookNotifier`; `MonitorRepository` is an interface that extends `JpaRepository`; `SampleMonitorLoader` implements `ApplicationRunner`; `HostResolver` is a functional interface that tests replace with a lambda |
 | Custom exceptions | `MonitorNotFoundException` and `InvalidMonitorException`, turned into `404` and `400` responses by `ApiExceptionHandler` |
 | Collections and generics | `List<Monitor>` in `MonitorService`, `Map<String, String>` in `ApiExceptionHandler`, `Optional<CheckRecord>` in `CheckScheduler`, `JpaRepository<Monitor, Long>` |
 | Lambda expressions and streams | `orElseThrow(() -> ...)` in `MonitorService`, `map(MonitorResponse::from)` in `MonitorController`, and `filter`, `count` and `mapToLong(...).average()` to work out the uptime in `UptimeSummary` |
-| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody`; `@Scheduled` for the automatic checks in `CheckScheduler` |
+| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody`; `@Scheduled` for the automatic checks in `CheckScheduler`; `@Controller` with a Thymeleaf template for the status page |
+| Enums and records | `MonitorStatus` is an enum (`UNKNOWN`, `UP`, `DOWN`); `StatusChange`, `MonitorRequest` and `UptimeSummary` are records |
 | Maven | Dependencies and the build are defined in `pom.xml`; `./mvnw package` produces a runnable jar |
 
 ## Test
