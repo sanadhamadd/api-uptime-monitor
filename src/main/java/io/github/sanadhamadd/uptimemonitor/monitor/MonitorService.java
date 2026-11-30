@@ -12,7 +12,9 @@ import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /** The operations the application offers on monitors. */
 @Service
@@ -49,6 +51,22 @@ public class MonitorService {
 
     public void delete(Long id) {
         monitorRepository.delete(findById(id));
+    }
+
+    /**
+     * Stores the outcome of a check as the monitor's status. Returns the change
+     * when it is worth reporting: the monitor went down, or came back up. The
+     * first check of a new monitor is only reported when it finds the URL down.
+     */
+    public Optional<StatusChange> recordStatus(Monitor monitor, boolean up, String message, Instant checkedAt) {
+        MonitorStatus before = monitor.getStatus();
+        MonitorStatus after = MonitorStatus.of(up);
+        boolean changed = monitorRepository.updateStatus(monitor.getId(), after, checkedAt) == 1;
+        if (!changed || (before == MonitorStatus.UNKNOWN && after == MonitorStatus.UP)) {
+            return Optional.empty();
+        }
+        return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
+                before, after, message, checkedAt));
     }
 
     /** Refuses a URL that a check must not call, such as one on a private network. */

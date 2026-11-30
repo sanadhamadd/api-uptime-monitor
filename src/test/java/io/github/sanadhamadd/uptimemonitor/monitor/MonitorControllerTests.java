@@ -96,7 +96,9 @@ class MonitorControllerTests {
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.name").value("Example"));
+                .andExpect(jsonPath("$.name").value("Example"))
+                .andExpect(jsonPath("$.status").value("UNKNOWN"))
+                .andExpect(jsonPath("$.statusChangedAt").isEmpty());
 
         assertEquals(1, monitorRepository.count());
     }
