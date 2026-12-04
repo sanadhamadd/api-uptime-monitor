@@ -2,7 +2,6 @@ package io.github.sanadhamadd.uptimemonitor.check;
 
 import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
-import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorUrlChanged;
 import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
@@ -65,19 +64,32 @@ public class CheckService {
         this.notificationExecutor = notificationExecutor;
     }
 
-    /** Checks the monitor with this id once, stores the outcome and returns it. */
+    /**
+     * Checks the monitor with this id once, stores the outcome and returns it.
+     *
+     * Calling the URL can take up to the request deadline. Meanwhile the monitor
+     * may be deleted, or given a new URL, so it is read again before the result
+     * is kept: a result that belongs to an old URL is returned but not stored.
+     */
     public CheckResult check(Long monitorId) {
         Monitor monitor = monitorService.findById(monitorId);
         CheckResult result = run(monitor);
+
+        Monitor current = monitorService.findById(monitorId);   // 404 if it was deleted meanwhile
+        if (!current.getUrl().equals(monitor.getUrl())) {
+            log.debug("Monitor {} got a new URL during its check; the old URL's result is not kept", monitorId);
+            return result;
+        }
         try {
-            checkRecordRepository.save(new CheckRecord(monitor, result));
+            checkRecordRepository.save(new CheckRecord(current, result));
         } catch (DataIntegrityViolationException exception) {
-            // The monitor was deleted while its URL was being called, so its
-            // result has nothing to belong to.
-            throw new MonitorNotFoundException(monitorId);
+            // Deleted in the moment between reading it and saving: that becomes a 404.
+            // Any other database error is a real problem and is passed on.
+            monitorService.findById(monitorId);
+            throw exception;
         }
         keepOnlyTheNewestChecks(monitorId);
-        monitorService.recordStatus(monitor, result.isUp(), result.getMessage(), result.getCheckedAt())
+        monitorService.recordStatus(current, result.isUp(), result.getMessage(), result.getCheckedAt())
                 .ifPresent(this::tellNotifiers);
         return result;
     }
