@@ -2,6 +2,7 @@ package io.github.sanadhamadd.uptimemonitor.check;
 
 import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
 import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
 import io.github.sanadhamadd.uptimemonitor.notify.Notifier;
@@ -9,6 +10,7 @@ import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -51,7 +53,13 @@ public class CheckService {
     public CheckResult check(Long monitorId) {
         Monitor monitor = monitorService.findById(monitorId);
         CheckResult result = run(monitor);
-        checkRecordRepository.save(new CheckRecord(monitor, result));
+        try {
+            checkRecordRepository.save(new CheckRecord(monitor, result));
+        } catch (DataIntegrityViolationException exception) {
+            // The monitor was deleted while its URL was being called, so its
+            // result has nothing to belong to.
+            throw new MonitorNotFoundException(monitorId);
+        }
         monitorService.recordStatus(monitor, result.isUp(), result.getMessage(), result.getCheckedAt())
                 .ifPresent(this::tellNotifiers);
         return result;
