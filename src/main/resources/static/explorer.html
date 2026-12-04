@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>API explorer · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="explorer">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>API explorer</h1>
+            <p class="lead">Every button in this app sends an HTTP request to the REST API. Here you can send your own and see exactly what comes back.</p>
+        </div>
+    </header>
+
+    <section class="two">
+        <div class="panel">
+            <h2>Send a request</h2>
+            <form id="request-form">
+                <div class="row">
+                    <select name="method" aria-label="HTTP method">
+                        <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+                    </select>
+                    <input name="path" class="code" value="/hello?name=Sanad" aria-label="Path">
+                    <button class="btn primary" type="submit">Send</button>
+                </div>
+                <label>Body, for POST and PUT
+                    <textarea name="body" rows="4" placeholder='{"name": "Shop", "url": "https://shop.example", "intervalSeconds": 60}'></textarea></label>
+            </form>
+            <p class="muted small gap-top">Or pick one:</p>
+            <div class="chips" id="examples"></div>
+            <pre id="result" class="result muted">The response appears here.</pre>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Calls this app has made</h2>
+                <label class="check-inline"><input type="checkbox" id="show-auto"> include automatic refreshes</label>
+            </div>
+            <p class="muted small">From every page you opened in this browser tab, newest first. Click one to see its response.</p>
+            <ol id="console" class="console"></ol>
+        </div>
+    </section>
+</main>
+<script type="module" src="/explorer.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->

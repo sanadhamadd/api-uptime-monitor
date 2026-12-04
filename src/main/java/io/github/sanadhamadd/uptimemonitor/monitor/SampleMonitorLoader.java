@@ -58,8 +58,8 @@ public class SampleMonitorLoader implements ApplicationRunner {
                 new Monitor("This application", base + "/hello", 60, "Hello"),
                 new Monitor("Monitors API", base + "/api/monitors", 15, null, "Backend team"),
                 new Monitor("Status page", base + "/", 20, "Status"),
-                new Monitor("Control room page", base + "/dashboard", 30, "Uptime Control Room"),
-                new Monitor("Live monitor page", base + "/live", 30, "Live monitor"),
+                new Monitor("Overview page", base + "/overview", 30, "Overview"),
+                new Monitor("Services page", base + "/services", 30, "Services"),
                 new Monitor("Missing page (fails on purpose)", base + "/no-such-page", 20, null, "Backend team"));
     }
 }

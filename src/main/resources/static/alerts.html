@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alerts · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="alerts">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>Alerts</h1>
+            <p class="lead">Every time a service stopped working or came back, newest first, and who was told.</p>
+        </div>
+    </header>
+
+    <section class="split">
+        <div class="panel">
+            <div class="panel-head"><h2>What happened</h2><span class="muted small">from each service's last 100 checks</span></div>
+            <ol class="timeline" id="timeline"></ol>
+        </div>
+        <div class="panel">
+            <h2>How you hear about it</h2>
+            <ul class="plain">
+                <li><span>Every change is written to the application's log, and sent to a webhook if one is set up.</span></li>
+                <li><span>While any page of this app is open, a new alert also appears at the bottom of the screen.</span></li>
+            </ul>
+            <label class="check-row gap-top"><input type="checkbox" id="sound"> Play a soft sound for new alerts</label>
+            <label class="check-row"><input type="checkbox" id="desktop"> Show desktop notifications</label>
+            <p class="muted small" id="desktop-note"></p>
+            <button class="btn small gap-top" type="button" id="sound-test">Hear the two sounds</button>
+        </div>
+    </section>
+</main>
+<script type="module" src="/alerts.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rooms · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="rooms">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>Rooms</h1>
+            <p class="lead">A room is a group of services you want to watch together, such as everything behind your shop. Open a room to see its services in 3D.</p>
+        </div>
+        <button class="btn primary" type="button" id="add-button">Create a room</button>
+    </header>
+
+    <section class="panel gap-bottom" id="form-panel" hidden>
+        <div class="panel-head"><h2 id="form-title">Create a room</h2></div>
+        <form id="room-form" novalidate>
+            <p id="form-error" class="form-error" hidden></p>
+            <label>Room name <input name="name" placeholder="Online shop" required></label>
+            <span class="field-error" data-for="name"></span>
+            <p class="muted small gap-top">Choose the services to show in this room. A service can be in several rooms.</p>
+            <div id="choices"></div>
+            <div class="form-actions">
+                <button class="btn primary" type="submit" id="form-submit">Create room</button>
+                <button class="btn quiet" type="button" id="form-cancel">Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="grid" id="rooms"></section>
+</main>
+<script type="module" src="/rooms.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->
