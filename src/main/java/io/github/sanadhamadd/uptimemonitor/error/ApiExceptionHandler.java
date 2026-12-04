@@ -2,6 +2,8 @@ package io.github.sanadhamadd.uptimemonitor.error;
 
 import io.github.sanadhamadd.uptimemonitor.monitor.InvalidMonitorException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -30,9 +32,22 @@ import java.util.Map;
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     @ExceptionHandler(MonitorNotFoundException.class)
     public ProblemDetail handleNotFound(MonitorNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    /**
+     * Anything else that goes wrong. The details go to the log, not to the
+     * client: a stack trace would tell an outsider how the server is built.
+     */
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpected(Exception exception) {
+        log.error("Unexpected error while handling a request", exception);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Something went wrong on the server. The error has been logged.");
     }
 
     /** A monitor refused its values, for example a URL that cannot be called. */
