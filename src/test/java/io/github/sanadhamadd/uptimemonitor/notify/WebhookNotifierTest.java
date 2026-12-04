@@ -20,6 +20,7 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,6 +55,8 @@ class WebhookNotifierTest {
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
         });
+        // Each request is handled on its own thread, so the server never waits on itself.
+        server.setExecutor(Executors.newCachedThreadPool());
         server.start();
     }
 
