@@ -58,6 +58,16 @@ java -jar target/api-uptime-monitor-1.2.1.jar
 
 Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so the sample monitors, which all call `localhost`, report `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
 
+### Run it in the browser
+
+The repository has a [`.devcontainer`](.devcontainer/devcontainer.json) for GitHub Codespaces, so the application can be tried without installing Java:
+
+1. Open [codespaces.new/sanadhamadd/api-uptime-monitor](https://codespaces.new/sanadhamadd/api-uptime-monitor) and create the Codespace. This needs a GitHub account.
+2. Wait about two minutes. The Codespace compiles the project and starts the application by itself, with the `dev` profile.
+3. Open the **Ports** tab and click the web address next to port 8080.
+
+That address is private to you. To show it to other people, right-click the port and set its visibility to **Public**; anyone with the address can then use the whole API, so set it back or stop the Codespace afterwards.
+
 ## Endpoints
 
 | Method | Path | What it does | Responses |

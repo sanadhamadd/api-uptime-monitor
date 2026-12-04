@@ -1,0 +1,23 @@
+{
+  // Opens the project in GitHub Codespaces with Java 17 and starts the
+  // application, so it can be tried in a browser without installing anything.
+  "name": "API Uptime Monitor",
+  "image": "mcr.microsoft.com/devcontainers/java:1-17-bookworm",
+
+  // The application's port; Codespaces gives it a web address.
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "API Uptime Monitor",
+      "onAutoForward": "notify"
+    }
+  },
+
+  // Once, when the Codespace is created: download the dependencies and compile.
+  "postCreateCommand": "./mvnw -q -DskipTests package",
+
+  // On every start: run the application in the background with the dev profile.
+  // Its output goes to /tmp/uptime-monitor.log.
+  "postStartCommand": "nohup bash -c './mvnw -q spring-boot:run > /tmp/uptime-monitor.log 2>&1 &'"
+}
+// Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.
