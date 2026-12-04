@@ -2,6 +2,7 @@
 import { $, el, api, mountShell, loadAll, poll, afterLoad, summarise, serviceCard, stateOf, plainResult, httpExchange, clockTime,
     toast }
     from '/app.js';
+import { openOrbit } from '/orbit-ui.js';
 
 mountShell();
 
@@ -18,15 +19,9 @@ $('howto-close').addEventListener('click', () => {
     $('howto').hidden = true;
 });
 
-/** Loads the 3D view. If the browser cannot draw 3D, the rest of the page still works. */
+/** Opens the orbit: real 3D where the browser can, otherwise the same scene drawn flat. */
 async function startOrbit() {
-    try {
-        const { createOrbit } = await import('/orbit.js');
-        orbit = createOrbit($('orbit'), { onSelect: select });
-    } catch (error) {
-        $('orbit').append(el('div', { class: 'orbit-fallback' },
-            'The 3D view is not available in this browser. Everything it shows is also in the cards and lists on this page.'));
-    }
+    orbit = await openOrbit($('orbit'), { onSelect: select });
 }
 
 function select(id) {

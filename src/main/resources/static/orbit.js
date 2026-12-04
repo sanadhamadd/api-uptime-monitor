@@ -1,21 +1,15 @@
 /*
- * The 3D view: the application is the glowing core, and each service is a
- * planet circling it. Every real check is shown as what it is, an HTTP call:
- * a spark carries the request ("GET /hello") from the core out to the planet,
- * and comes back with the response ("200 OK · 22 ms"), green when the service
- * answered well and red when it did not.
+ * The orbit in real 3D: the application is the glowing core, and each service
+ * is a planet circling it. Every real check is shown as what it is, an HTTP
+ * call: a spark carries the request ("GET /hello") from the core out to the
+ * planet, and comes back with the response ("200 OK · 22 ms"), green when the
+ * service answered well and red when it did not.
  *
- * Services that are checked more often sit on closer, faster orbits.
  * Drawn with Three.js, which the application serves itself (see pom.xml).
+ * Where the browser has WebGL switched off, orbit-flat.js draws the same scene.
  */
 import * as THREE from '/webjars/three/build/three.module.js';
-import { el, icon, STATE_LABEL } from '/app.js';
-
-const COLOUR = { UP: 0x7fd8a6, SLOW: 0xf3cf7c, DOWN: 0xf59089, UNKNOWN: 0x9a97c0 };
-const CORE = 0xf2b880;
-const FIRST_RING = 3.2;
-const RING_GAP = 1.35;
-const MAX_RINGS = 5;
+import { COLOUR, CORE, FIRST_RING, RING_GAP, layout, sparkAt, createOverlay } from '/orbit-ui.js';
 
 /** A soft round glow, drawn once on a canvas and reused for every glowing thing. */
 function glowTexture() {
@@ -31,17 +25,13 @@ function glowTexture() {
     return new THREE.CanvasTexture(canvas);
 }
 
-/**
- * Creates the view inside `container`, which must hold an element with the
- * class "orbit-labels". Throws when the browser cannot draw 3D, so the page
- * can show its own message instead.
- */
+/** Creates the view inside `container`. Throws when the browser cannot draw 3D. */
 export function createOrbit(container, { onSelect = () => {} } = {}) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const labels = container.querySelector('.orbit-labels');
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     container.prepend(renderer.domElement);
+    const overlay = createOverlay(container);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
@@ -67,8 +57,6 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
         color: CORE, emissive: CORE, emissiveIntensity: 0.7, roughness: 0.35 }));
     const coreGlow = sprite(CORE, 8, 0.8);
     world.add(core, coreGlow);
-    const coreLabel = el('span', { class: 'orbit-label core' }, 'This app');
-    labels.append(coreLabel);
 
     // Far-away stars, so turning the view has something to move against.
     const starPositions = [];
@@ -80,14 +68,6 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
     starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
     scene.add(new THREE.Points(starGeometry,
         new THREE.PointsMaterial({ color: 0xd8d3ea, size: 0.5, transparent: true, opacity: 0.75, depthWrite: false })));
-
-    // Words drawn over the picture: the full-screen button, a headline and the
-    // selected service (both only in full screen), and the last HTTP exchange.
-    const caption = el('div', { class: 'orbit-caption' });
-    const info = el('div', { class: 'orbit-info' });
-    const wire = el('div', { class: 'orbit-wire' }, 'Waiting for the next check…');
-    const fullButton = el('button', { class: 'btn small', type: 'button' });
-    container.append(el('div', { class: 'orbit-tools' }, fullButton), caption, info, wire);
 
     const rings = new THREE.Group();
     world.add(rings);
@@ -132,21 +112,11 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
 
     function paint(planet) {
         const colour = COLOUR[planet.state] || COLOUR.UNKNOWN;
-        planet.mesh.material.color.setHex(colour);
-        planet.mesh.material.emissive.setHex(colour);
-        planet.glow.material.color.setHex(colour);
+        planet.mesh.material.color.set(colour);
+        planet.mesh.material.emissive.set(colour);
+        planet.glow.material.color.set(colour);
         planet.halo.visible = planet.id === selectedId;
         planet.label.className = 'orbit-label ' + planet.state + (planet.id === selectedId ? ' selected' : '');
-    }
-
-    /** The selected service in words; shown only in full screen, where its card is out of sight. */
-    function drawInfo() {
-        const planet = planets.get(selectedId);
-        info.replaceChildren(...(planet
-            ? [el('strong', {}, planet.name), el('span', { class: 'pill ' + planet.state }, STATE_LABEL[planet.state]),
-                el('span', {}, planet.detail || '')]
-            : []));
-        info.hidden = !planet;
     }
 
     /** Shows exactly these services: [{ id, name, state, intervalSeconds, detail }]. */
@@ -159,13 +129,9 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
                 planets.delete(id);
             }
         }
-        // Checked most often first, so those get the inner, faster orbits.
-        const ordered = services.slice().sort((a, b) => a.intervalSeconds - b.intervalSeconds || a.id - b.id);
-        const count = Math.min(ordered.length, MAX_RINGS);
-        const perRing = count ? Math.ceil(ordered.length / count) : 1;
+        const { rings: count, placed } = layout(services);
         if (count !== ringCount) drawRings(count);
-
-        ordered.forEach((service, index) => {
+        for (const { service, radius, phase, speed } of placed) {
             let planet = planets.get(service.id);
             if (!planet) {
                 const mesh = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({
@@ -176,31 +142,24 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
                 const group = new THREE.Group();
                 group.add(mesh, planetGlow, halo);
                 world.add(group);
-                const label = el('button', { type: 'button', onclick: () => onSelect(service.id) });
-                labels.append(label);
-                planet = { id: service.id, group, mesh, glow: planetGlow, halo, label, bump: 0, size: 0.56 };
+                planet = { id: service.id, group, mesh, glow: planetGlow, halo, bump: 0, size: 0.56,
+                    label: overlay.planetLabel(() => onSelect(service.id)) };
                 planets.set(service.id, planet);
             }
-            const ring = Math.floor(index / perRing);
-            const onThisRing = Math.min(perRing, ordered.length - ring * perRing);
-            planet.radius = FIRST_RING + ring * RING_GAP;
-            planet.phase = ((index % perRing) / onThisRing) * Math.PI * 2 + ring * 1.1;
-            planet.speed = still ? 0 : 0.2 / (1 + ring * 0.5);
-            planet.name = service.name;
-            planet.state = service.state;
-            planet.detail = service.detail;
+            Object.assign(planet, { radius, phase, speed: still ? 0 : speed,
+                name: service.name, state: service.state, detail: service.detail });
             planet.label.textContent = service.name;
             paint(planet);
-        });
+        }
         if (selectedId !== null && !planets.has(selectedId)) selectedId = null;
-        drawInfo();
+        overlay.showSelected(planets.get(selectedId));
     }
 
     /**
      * Shows one check as an HTTP call: `request` travels from the core to the
      * service, and `response` travels back. `ok` says how the check ended.
      */
-    function pulse(id, { ok, request, response, target }) {
+    function pulse(id, exchange) {
         const planet = planets.get(id);
         if (!planet) return;
         const mesh = new THREE.Mesh(sparkGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -208,26 +167,23 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
         mesh.add(trail);
         mesh.visible = false;
         world.add(mesh);
-        const label = el('span', { class: 'orbit-http' }, request + ' →');
-        label.style.opacity = 0;
-        labels.append(label);
         const started = Math.max(performance.now(), nextSparkAt);
         nextSparkAt = started + 650;
-        sparks.push({ planet, mesh, trail, label, ok, request, response, target, started, length: still ? 2200 : 3200 });
+        sparks.push({ planet, mesh, trail, exchange, started, length: still ? 2200 : 3200,
+            label: overlay.requestLabel(exchange.request) });
     }
 
     function select(id) {
         selectedId = id;
         planets.forEach(paint);
-        drawInfo();
+        overlay.showSelected(planets.get(id));
     }
 
     const projected = new THREE.Vector3();
     function placeLabel(label, position) {
         projected.copy(position).project(camera);
-        label.style.display = projected.z < 1 ? '' : 'none';
-        label.style.left = `${(projected.x * 0.5 + 0.5) * container.clientWidth}px`;
-        label.style.top = `${(-projected.y * 0.5 + 0.5) * container.clientHeight}px`;
+        overlay.place(label, (projected.x * 0.5 + 0.5) * container.clientWidth,
+            (-projected.y * 0.5 + 0.5) * container.clientHeight, projected.z < 1);
     }
 
     const worldPosition = new THREE.Vector3();
@@ -251,7 +207,7 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
             placeLabel(planet.label, worldPosition);
         }
         core.getWorldPosition(worldPosition);
-        placeLabel(coreLabel, worldPosition);
+        placeLabel(overlay.coreLabel, worldPosition);
 
         sparks = sparks.filter((spark) => {
             const progress = (now - spark.started) / spark.length;
@@ -261,25 +217,20 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
                 spark.label.remove();
                 return false;
             }
-            // The request takes a little under half the time; the response takes the rest.
-            const outward = progress < 0.45;
-            const along = still ? 1 : outward ? progress / 0.45 : 1 - (progress - 0.45) / 0.55;
+            const { outward, along, opacity } = sparkAt(progress, still);
             if (!outward && !spark.answered) {
                 spark.answered = true;                            // the response sets off
                 spark.planet.bump = 1;
-                const colour = spark.ok ? COLOUR.UP : COLOUR.DOWN;
-                spark.mesh.material.color.setHex(colour);
-                spark.trail.material.color.setHex(colour);
-                spark.label.textContent = '← ' + spark.response;
-                spark.label.className = 'orbit-http ' + (spark.ok ? 'ok' : 'bad');
-                wire.replaceChildren(el('span', {}, `${spark.request.replace(' ', ' ' + spark.target.split('/')[0])}`), '  →  ',
-                    el('span', { class: spark.ok ? 'tone-good' : 'tone-bad' }, spark.response));
+                const colour = spark.exchange.ok ? COLOUR.UP : COLOUR.DOWN;
+                spark.mesh.material.color.set(colour);
+                spark.trail.material.color.set(colour);
+                overlay.showResponse(spark.label, spark.exchange);
             }
             spark.mesh.visible = true;
             spark.mesh.position.copy(spark.planet.group.position).multiplyScalar(along);
             spark.mesh.getWorldPosition(worldPosition);
             placeLabel(spark.label, worldPosition);
-            spark.label.style.opacity = Math.min(1, progress * 10, (1 - progress) * 7).toFixed(2);
+            spark.label.style.opacity = opacity;
             return true;
         });
 
@@ -323,48 +274,11 @@ export function createOrbit(container, { onSelect = () => {} } = {}) {
     });
     canvas.addEventListener('pointercancel', () => { dragging = false; });
 
-    // ---------- Full screen ----------
-    // The browser's own full screen is used when it is allowed; otherwise the
-    // view fills the window, which looks the same apart from the browser's bars.
-    const isFull = () => document.fullscreenElement === container || container.classList.contains('max');
-    function drawFullButton() {
-        fullButton.replaceChildren(icon(isFull() ? 'shrink' : 'expand'), isFull() ? 'Exit full screen' : 'Full screen');
-    }
-    function leaveFill() {
-        container.classList.remove('max');
-        drawFullButton();
-    }
-    fullButton.addEventListener('click', async () => {
-        if (document.fullscreenElement === container) {
-            await document.exitFullscreen();
-        } else if (container.classList.contains('max')) {
-            leaveFill();
-        } else {
-            try {
-                await container.requestFullscreen();
-            } catch {
-                container.classList.add('max');
-            }
-            drawFullButton();
-        }
-    });
-    document.addEventListener('fullscreenchange', drawFullButton);
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && container.classList.contains('max')) leaveFill();
-    });
-    drawFullButton();
-
     new ResizeObserver(frameCamera).observe(container);
     frameCamera();
     requestAnimationFrame(frame);
 
-    return {
-        setServices,
-        pulse,
-        select,
-        /** One line about all the services, shown as a headline in full screen. */
-        setCaption: (text) => { caption.textContent = text; },
-    };
+    return { setServices, pulse, select, setCaption: overlay.setCaption, kind: '3d' };
 }
 
 // Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.
