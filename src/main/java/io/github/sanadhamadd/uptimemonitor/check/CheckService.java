@@ -4,12 +4,14 @@ import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorUrlChanged;
 import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
 import io.github.sanadhamadd.uptimemonitor.notify.Notifier;
 import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -79,6 +81,12 @@ public class CheckService {
                         notifier.getClass().getSimpleName(), change.monitorId(), exception);
             }
         }
+    }
+
+    /** A monitor with a new URL starts a new history: the old checks were of another address. */
+    @EventListener
+    public void forgetOldChecks(MonitorUrlChanged event) {
+        checkRecordRepository.deleteByMonitorId(event.monitorId());
     }
 
     /** The newest stored checks of a monitor, newest first. */

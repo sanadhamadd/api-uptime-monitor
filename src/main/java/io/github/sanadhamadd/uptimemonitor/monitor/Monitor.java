@@ -24,8 +24,9 @@ import java.time.Instant;
  * contain that text to count as up. The alert contact is optional too: who
  * should hear when the monitor goes down, such as a person or a team address.
  *
- * The status says whether the URL was up at the most recent check. Only the
- * checks change it, through {@link MonitorService#recordStatus}.
+ * The status says whether the URL was up at the most recent check. Checks
+ * change it, through {@link MonitorService#recordStatus}; a new URL starts it
+ * again from UNKNOWN, because the old status was about a different address.
  */
 @Entity
 @Table(name = "monitors")
@@ -95,8 +96,13 @@ public class Monitor {
             throw new InvalidMonitorException(
                     "The check interval must be at least " + MIN_INTERVAL_SECONDS + " seconds");
         }
+        boolean newUrl = this.url != null && !this.url.equals(url);
         this.name = name;
         this.url = url;
+        if (newUrl) {
+            this.status = MonitorStatus.UNKNOWN;
+            this.statusChangedAt = null;
+        }
         this.intervalSeconds = intervalSeconds;
         // A blank keyword means the same as no keyword.
         this.expectedKeyword = blankToNull(expectedKeyword);

@@ -113,11 +113,11 @@ class MonitorStatusTests {
         Monitor monitor = save("/hello");
         checkService.check(monitor.getId());
 
-        moveTo(monitor, "/no-such-page");
+        expectKeyword(monitor, "Goodbye");
         checkService.check(monitor.getId());
         checkService.check(monitor.getId());
 
-        moveTo(monitor, "/hello");
+        expectKeyword(monitor, null);
         checkService.check(monitor.getId());
         checkService.check(monitor.getId());
 
@@ -126,7 +126,7 @@ class MonitorStatusTests {
         StatusChange up = recorder.changes.get(1);
         assertTrue(down.wentDown());
         assertEquals(MonitorStatus.UP, down.from());
-        assertEquals("Expected a 2xx status but got 404", down.message());
+        assertEquals("The page does not contain 'Goodbye'", down.message());
         assertEquals(MonitorStatus.DOWN, up.from());
         assertEquals(MonitorStatus.UP, up.to());
         assertEquals(MonitorStatus.UP, statusOf(monitor));
@@ -157,8 +157,9 @@ class MonitorStatusTests {
         return monitorRepository.save(new Monitor("Test", "http://localhost:" + port + path, 60));
     }
 
-    private void moveTo(Monitor monitor, String path) {
-        monitorService.update(monitor.getId(), "Test", "http://localhost:" + port + path, 60, null, null);
+    /** Flips the monitor between up and down by changing the word its page must contain. */
+    private void expectKeyword(Monitor monitor, String keyword) {
+        monitorService.update(monitor.getId(), "Test", "http://localhost:" + port + "/hello", 60, keyword, null);
     }
 
     private MonitorStatus statusOf(Monitor monitor) {

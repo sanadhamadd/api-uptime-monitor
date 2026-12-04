@@ -2,6 +2,7 @@ package io.github.sanadhamadd.uptimemonitor.monitor;
 
 import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
@@ -15,10 +16,12 @@ public class MonitorService {
 
     private final MonitorRepository monitorRepository;
     private final UrlGuard urlGuard;
+    private final ApplicationEventPublisher events;
 
-    public MonitorService(MonitorRepository monitorRepository, UrlGuard urlGuard) {
+    public MonitorService(MonitorRepository monitorRepository, UrlGuard urlGuard, ApplicationEventPublisher events) {
         this.monitorRepository = monitorRepository;
         this.urlGuard = urlGuard;
+        this.events = events;
     }
 
     public List<Monitor> findAll() {
@@ -40,8 +43,13 @@ public class MonitorService {
                           String alertContact) {
         Monitor monitor = findById(id);
         checkUrl(url);
+        String oldUrl = monitor.getUrl();
         monitor.update(name, url, intervalSeconds, expectedKeyword, alertContact);
-        return monitorRepository.save(monitor);
+        Monitor saved = monitorRepository.save(monitor);
+        if (!oldUrl.equals(saved.getUrl())) {
+            events.publishEvent(new MonitorUrlChanged(id));
+        }
+        return saved;
     }
 
     public void delete(Long id) {
