@@ -1,5 +1,8 @@
 package io.github.sanadhamadd.uptimemonitor.monitor;
 
+import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.env.Environment;
@@ -18,12 +21,17 @@ import java.util.List;
 @Component
 public class SampleMonitorLoader implements ApplicationRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(SampleMonitorLoader.class);
+
     private final MonitorRepository monitorRepository;
     private final Environment environment;
+    private final UptimeProperties properties;
 
-    public SampleMonitorLoader(MonitorRepository monitorRepository, Environment environment) {
+    public SampleMonitorLoader(MonitorRepository monitorRepository, Environment environment,
+                               UptimeProperties properties) {
         this.monitorRepository = monitorRepository;
         this.environment = environment;
+        this.properties = properties;
     }
 
     @Override
@@ -35,6 +43,11 @@ public class SampleMonitorLoader implements ApplicationRunner {
         String port = environment.getProperty("local.server.port",
                 environment.getProperty("server.port", "8080"));
         monitorRepository.saveAll(samples("http://localhost:" + port));
+        if (!properties.allowPrivateTargets()) {
+            log.warn("The sample monitors check localhost, which is blocked without the dev profile, "
+                    + "so they will report 'blocked target'. To see them work, start the application with "
+                    + "./mvnw spring-boot:run, or add --spring.profiles.active=dev.");
+        }
     }
 
     /** The samples, in the order they get their ids: the first is monitor 1. */
