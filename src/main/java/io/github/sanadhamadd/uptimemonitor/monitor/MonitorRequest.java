@@ -19,11 +19,11 @@ public record MonitorRequest(
 
         @NotBlank(message = "must not be blank")
         @Size(max = Monitor.MAX_URL_LENGTH, message = "must be at most {max} characters")
-        @Pattern(regexp = "^https?://\\S+$", message = "must start with http:// or https:// and contain no spaces")
+        @Pattern(regexp = "(?i)^https?://\\S+$", message = "must start with http:// or https:// and contain no spaces")
         String url,
 
         @Min(value = Monitor.MIN_INTERVAL_SECONDS, message = "must be at least {value} seconds")
-        @Max(value = 86400, message = "must be at most 86400 seconds (one day)")
+        @Max(value = Monitor.MAX_INTERVAL_SECONDS, message = "must be at most {value} seconds (one day)")
         int intervalSeconds,
 
         @Size(max = Monitor.MAX_KEYWORD_LENGTH, message = "must be at most {max} characters")

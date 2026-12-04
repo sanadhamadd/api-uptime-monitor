@@ -91,6 +91,26 @@ class MonitorTest {
         assertThrows(InvalidMonitorException.class,
                 () -> new Monitor("Shop", "https://shop.example", 60, null, tooLong));
     }
+
+    @Test
+    void storesTheNameWithoutSurroundingSpaces() {
+        assertEquals("Shop", new Monitor("  Shop ", "https://shop.example", 60).getName());
+    }
+
+    @Test
+    void appliesTheSameLimitsAsTheApi() {
+        assertThrows(InvalidMonitorException.class,
+                () -> new Monitor("a".repeat(Monitor.MAX_NAME_LENGTH + 1), "https://shop.example", 60));
+        assertThrows(InvalidMonitorException.class,
+                () -> new Monitor("Shop", "https://shop.example", Monitor.MAX_INTERVAL_SECONDS + 1));
+        assertThrows(InvalidMonitorException.class,
+                () -> new Monitor("Shop", "https://shop.example/" + "a".repeat(Monitor.MAX_URL_LENGTH), 60));
+    }
+
+    @Test
+    void acceptsTheSchemeInAnyCase() {
+        assertEquals("HTTPS://shop.example", new Monitor("Shop", "HTTPS://shop.example", 60).getUrl());
+    }
 }
 
 // Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.

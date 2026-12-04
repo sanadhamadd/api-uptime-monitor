@@ -332,6 +332,33 @@ class MonitorControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.alertContact").exists());
     }
+
+    @Test
+    void createReturns400ForADecimalInterval() throws Exception {
+        String body = """
+                {"name": "Shop", "url": "https://example.com", "intervalSeconds": 60.9}
+                """;
+
+        mockMvc.perform(post("/api/monitors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, monitorRepository.count());
+    }
+
+    @Test
+    void createAcceptsAnUpperCaseSchemeAndTrimsTheName() throws Exception {
+        String body = """
+                {"name": "  Shop  ", "url": "HTTPS://example.com", "intervalSeconds": 60}
+                """;
+
+        mockMvc.perform(post("/api/monitors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Shop"));
+    }
 }
 
 // Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.
