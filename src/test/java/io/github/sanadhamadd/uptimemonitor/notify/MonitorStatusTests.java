@@ -15,7 +15,12 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,7 +56,7 @@ class MonitorStatusTests {
     }
 
     static class RecordingNotifier implements Notifier {
-        final List<StatusChange> changes = new ArrayList<>();
+        final List<StatusChange> changes = Collections.synchronizedList(new ArrayList<>());
 
         @Override
         public void notify(StatusChange change) {
@@ -140,6 +145,30 @@ class MonitorStatusTests {
         checkService.check(monitor.getId());
 
         assertEquals("ops@shop.example", recorder.changes.get(0).alertContact());
+    }
+
+    @Test
+    void manyChecksFinishingTogetherReportAChangeOnlyOnce() throws Exception {
+        Monitor monitor = save("/hello");
+        checkService.check(monitor.getId());
+        expectKeyword(monitor, "Goodbye");
+
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> checks = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                checks.add(pool.submit(() -> checkService.check(monitor.getId())));
+            }
+            for (Future<?> check : checks) {
+                check.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertEquals(1, recorder.changes.size());
+        assertEquals(MonitorStatus.UP, recorder.changes.get(0).from());
+        assertEquals(MonitorStatus.DOWN, statusOf(monitor));
     }
 
     @Test

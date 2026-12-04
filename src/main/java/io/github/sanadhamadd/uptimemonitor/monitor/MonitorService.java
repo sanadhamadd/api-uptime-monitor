@@ -62,15 +62,25 @@ public class MonitorService {
      * first check of a new monitor is only reported when it finds the URL down.
      */
     public Optional<StatusChange> recordStatus(Monitor monitor, boolean up, String message, Instant checkedAt) {
-        MonitorStatus before = monitor.getStatus();
         MonitorStatus after = MonitorStatus.of(up);
-        boolean changed = monitorRepository.updateStatus(monitor.getId(), after, checkedAt) == 1;
-        if (!changed || (before == MonitorStatus.UNKNOWN && after == MonitorStatus.UP)) {
-            return Optional.empty();
+        // The status is read from the database, not from the monitor object, which
+        // may be out of date when another check of the same monitor ran meanwhile.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Optional<MonitorStatus> current = monitorRepository.findStatusById(monitor.getId());
+            if (current.isEmpty() || current.get() == after) {
+                return Optional.empty();
+            }
+            MonitorStatus before = current.get();
+            if (monitorRepository.changeStatus(monitor.getId(), before, after, checkedAt) == 1) {
+                if (before == MonitorStatus.UNKNOWN && after == MonitorStatus.UP) {
+                    return Optional.empty();
+                }
+                return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
+                        monitor.getAlertContact(), before, after, message, checkedAt));
+            }
+            // Another check changed the status between the read and the update: read it again.
         }
-        return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
-                monitor.getAlertContact(),
-                before, after, message, checkedAt));
+        return Optional.empty();
     }
 
     /** Refuses a URL that a check must not call, such as one on a private network. */
