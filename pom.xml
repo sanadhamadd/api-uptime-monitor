@@ -39,6 +39,20 @@
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
 
+        <!-- Three.js draws the 3D view of the monitors. It is packaged as a WebJar, so Maven
+             downloads it like any other dependency and the application serves it from
+             /webjars/three/..., with no internet needed in the browser. The locator lets
+             pages leave the version number out of that address. -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>three</artifactId>
+            <version>0.187.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>webjars-locator-lite</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
