@@ -11,9 +11,11 @@ import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -34,6 +36,7 @@ public class CheckService {
     private final CheckLimits limits;
     private final CheckRecordRepository checkRecordRepository;
     private final List<Notifier> notifiers;
+    private final int historySize;
 
     /**
      * The RestClient comes from {@link CheckClientConfig}: it only connects to
@@ -42,13 +45,18 @@ public class CheckService {
      */
     public CheckService(MonitorService monitorService, RestClient checkRestClient,
                         UrlGuard urlGuard, UptimeProperties properties,
-                        CheckRecordRepository checkRecordRepository, List<Notifier> notifiers) {
+                        CheckRecordRepository checkRecordRepository, List<Notifier> notifiers,
+                        @Value("${uptime.history-size:1000}") int historySize) {
+        if (historySize < 1) {
+            throw new IllegalArgumentException("uptime.history-size must be at least 1");
+        }
         this.monitorService = monitorService;
         this.restClient = checkRestClient;
         this.urlGuard = urlGuard;
         this.limits = CheckLimits.from(properties);
         this.checkRecordRepository = checkRecordRepository;
         this.notifiers = notifiers;
+        this.historySize = historySize;
     }
 
     /** Checks the monitor with this id once, stores the outcome and returns it. */
@@ -62,6 +70,7 @@ public class CheckService {
             // result has nothing to belong to.
             throw new MonitorNotFoundException(monitorId);
         }
+        keepOnlyTheNewestChecks(monitorId);
         monitorService.recordStatus(monitor, result.isUp(), result.getMessage(), result.getCheckedAt())
                 .ifPresent(this::tellNotifiers);
         return result;
@@ -95,10 +104,22 @@ public class CheckService {
         return checkRecordRepository.findByMonitorIdOrderByCheckedAtDescIdDesc(monitorId, Limit.of(limit));
     }
 
-    /** The uptime figures of a monitor, from all its stored checks. */
+    /** The uptime figures of a monitor, from its stored checks. The database does the counting. */
     public UptimeSummary uptime(Long monitorId) {
         monitorService.findById(monitorId);
-        return UptimeSummary.of(monitorId, checkRecordRepository.findByMonitorId(monitorId));
+        return UptimeSummary.of(monitorId, checkRecordRepository.totalsFor(monitorId),
+                checkRecordRepository.findFirstByMonitorIdOrderByCheckedAtDescIdDesc(monitorId).orElse(null));
+    }
+
+    /**
+     * Deletes the oldest checks of a monitor once it has more than the history
+     * size, so the database does not grow for as long as the application runs.
+     */
+    private void keepOnlyTheNewestChecks(Long monitorId) {
+        List<Long> firstIdTooMany = checkRecordRepository.findIdsNewestFirst(monitorId, PageRequest.of(historySize, 1));
+        if (!firstIdTooMany.isEmpty()) {
+            checkRecordRepository.deleteOldest(monitorId, firstIdTooMany.get(0));
+        }
     }
 
     private CheckResult run(Monitor monitor) {

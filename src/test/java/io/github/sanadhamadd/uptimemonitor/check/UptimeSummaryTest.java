@@ -2,22 +2,16 @@ package io.github.sanadhamadd.uptimemonitor.check;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Tests the uptime figures without a database: the records are made in memory. */
+/** Tests how the summary turns the database's totals into figures. No database is needed. */
 class UptimeSummaryTest {
-
-    private static CheckRecord record(CheckResult result) {
-        return new CheckRecord(null, result);
-    }
 
     @Test
     void hasNoFiguresWhenThereAreNoChecks() {
-        UptimeSummary summary = UptimeSummary.of(1L, List.of());
+        UptimeSummary summary = UptimeSummary.of(1L, new UptimeTotals(0L, 0L, null), null);
 
         assertEquals(0, summary.totalChecks());
         assertNull(summary.uptimePercent());
@@ -26,13 +20,8 @@ class UptimeSummaryTest {
     }
 
     @Test
-    void countsTheShareOfChecksThatWereUp() {
-        List<CheckRecord> records = List.of(
-                record(CheckResult.up(200, 10, "ok")),
-                record(CheckResult.up(200, 20, "ok")),
-                record(CheckResult.down(500, 30, "error")));
-
-        UptimeSummary summary = UptimeSummary.of(1L, records);
+    void roundsTheShareOfChecksThatWereUpToTwoDecimals() {
+        UptimeSummary summary = UptimeSummary.of(1L, new UptimeTotals(3L, 2L, 20.0), null);
 
         assertEquals(3, summary.totalChecks());
         assertEquals(2, summary.upChecks());
@@ -40,32 +29,23 @@ class UptimeSummaryTest {
     }
 
     @Test
-    void averagesOnlyTheChecksThatGotAnAnswer() {
-        List<CheckRecord> records = List.of(
-                record(CheckResult.up(200, 10, "ok")),
-                record(CheckResult.up(200, 30, "ok")),
-                record(CheckResult.noResponse(5000, "No response: timed out")));
-
-        assertEquals(20, UptimeSummary.of(1L, records).averageResponseTimeMillis());
+    void roundsTheAverageResponseTimeToWholeMilliseconds() {
+        assertEquals(21, UptimeSummary.of(1L, new UptimeTotals(2L, 2L, 20.5), null).averageResponseTimeMillis());
     }
 
     @Test
     void hasNoAverageWhenNoCheckGotAnAnswer() {
-        List<CheckRecord> records = List.of(record(CheckResult.noResponse(5000, "No response: timed out")));
-
-        UptimeSummary summary = UptimeSummary.of(1L, records);
+        UptimeSummary summary = UptimeSummary.of(1L, new UptimeTotals(1L, 0L, null), null);
 
         assertEquals(0.0, summary.uptimePercent());
         assertNull(summary.averageResponseTimeMillis());
     }
 
     @Test
-    void reportsTheMostRecentCheckAsTheLastOne() throws InterruptedException {
-        CheckRecord older = record(CheckResult.up(200, 10, "ok"));
-        Thread.sleep(5);
-        CheckRecord newer = record(CheckResult.down(503, 10, "down"));
+    void reportsTheLastCheck() {
+        CheckRecord last = new CheckRecord(null, CheckResult.down(503, 10, "down"));
 
-        UptimeSummary summary = UptimeSummary.of(1L, List.of(newer, older));
+        UptimeSummary summary = UptimeSummary.of(1L, new UptimeTotals(1L, 0L, 10.0), last);
 
         assertFalse(summary.lastCheck().up());
         assertEquals(503, summary.lastCheck().statusCode());
@@ -75,7 +55,7 @@ class UptimeSummaryTest {
     void shortensAVeryLongMessageBeforeItIsStored() {
         String longMessage = "x".repeat(CheckRecord.MAX_MESSAGE_LENGTH + 50);
 
-        CheckRecord stored = record(CheckResult.down(500, 1, longMessage));
+        CheckRecord stored = new CheckRecord(null, CheckResult.down(500, 1, longMessage));
 
         assertEquals(CheckRecord.MAX_MESSAGE_LENGTH, stored.getMessage().length());
     }
