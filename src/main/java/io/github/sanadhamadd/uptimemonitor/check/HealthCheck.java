@@ -54,7 +54,7 @@ public abstract class HealthCheck {
             return restClient.get()
                     .uri(URI.create(url))
                     .exchange((request, response) -> evaluate(
-                            response.getStatusCode().value(), readBody(response), millisSince(startedAt)));
+                            response.getStatusCode().value(), needsBody() ? readBody(response) : "", millisSince(startedAt)));
         } catch (RestClientException | IllegalArgumentException exception) {
             long elapsed = millisSince(startedAt);
             String reason = reasonOf(exception, elapsed);
@@ -72,6 +72,14 @@ public abstract class HealthCheck {
     }
 
     /** Reads at most the body limit, in the charset the server named, or UTF-8. */
+    /**
+     * Whether this kind of check looks at the page itself. A check that only
+     * needs the status code says no, and the page is never downloaded.
+     */
+    protected boolean needsBody() {
+        return true;
+    }
+
     private String readBody(ClientHttpResponse response) throws IOException {
         try (InputStream body = response.getBody()) {
             byte[] bytes = body.readNBytes(limits.maxBodyBytes());

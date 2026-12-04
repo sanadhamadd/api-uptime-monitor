@@ -154,6 +154,19 @@ class CheckClientTest {
     }
 
     @Test
+    void aStatusCodeCheckDoesNotWaitForThePage() {
+        // "/dribble" sends one byte every 100 ms, so reading even 1 KiB of it takes
+        // more than a minute. A check that only needs the status must not wait.
+        Settings settings = settings(1024, LONG, LONG);
+        RestClient client = client(demoGuard(), settings);
+
+        CheckResult result = new StatusCodeCheck(client, settings.limits()).run(url("localhost", "/dribble"));
+
+        assertTrue(result.isUp(), result.getMessage());
+        assertTrue(result.getResponseTimeMillis() < 2000, result.getResponseTimeMillis() + " ms");
+    }
+
+    @Test
     void aKeywordInTheReadPartOfALargeBodyIsFound() {
         Settings settings = settings(1024, LONG, LONG);
         RestClient client = client(demoGuard(), settings);
@@ -182,19 +195,21 @@ class CheckClientTest {
         Settings settings = settings(1024, LONG, LONG);
         RestClient client = client(demoGuard(), settings);
 
-        CheckResult result = new StatusCodeCheck(client, settings.limits()).run(url("localhost", "/endless"));
+        // A keyword check reads the page; a status-code check would not read it at all.
+        CheckResult result = new KeywordCheck(client, settings.limits(), "Hello").run(url("localhost", "/endless"));
 
-        assertTrue(result.isUp(), result.getMessage());
+        assertEquals("The page does not contain 'Hello'", result.getMessage());
         assertTrue(result.getResponseTimeMillis() < 3000, "took " + result.getResponseTimeMillis() + " ms");
     }
 
     @Test
     void aBodyThatTricklesInIsStoppedByTheDeadline() {
         // Each byte arrives well within the read timeout, so only the overall deadline can stop it.
+        // A keyword check is used because it reads the page; a status-code check does not.
         Settings settings = settings(1024 * 1024, LONG, SHORT);
         RestClient client = client(demoGuard(), settings);
 
-        CheckResult result = new StatusCodeCheck(client, settings.limits()).run(url("localhost", "/dribble"));
+        CheckResult result = new KeywordCheck(client, settings.limits(), "Hello").run(url("localhost", "/dribble"));
 
         assertFalse(result.isUp());
         assertNull(result.getStatusCode());

@@ -14,6 +14,12 @@ public class StatusCodeCheck extends HealthCheck {
         super(restClient, limits);
     }
 
+    /** Only the status code matters, so the page is not downloaded. */
+    @Override
+    protected boolean needsBody() {
+        return false;
+    }
+
     @Override
     protected CheckResult evaluate(int statusCode, String body, long responseTimeMillis) {
         if (isSuccess(statusCode)) {
