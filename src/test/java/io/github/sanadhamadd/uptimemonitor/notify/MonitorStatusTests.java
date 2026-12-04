@@ -9,6 +9,7 @@ import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -79,9 +80,14 @@ class MonitorStatusTests {
     @Autowired
     private RecordingNotifier recorder;
 
+    @Autowired
+    @Qualifier("notificationExecutor")
+    private ExecutorService notificationExecutor;
+
     @BeforeEach
     void startEmpty() {
         monitorRepository.deleteAll();
+        changes();      // let notifications from an earlier test finish first
         recorder.changes.clear();
     }
 
@@ -99,7 +105,7 @@ class MonitorStatusTests {
         checkService.check(monitor.getId());
 
         assertEquals(MonitorStatus.UP, statusOf(monitor));
-        assertTrue(recorder.changes.isEmpty());
+        assertTrue(changes().isEmpty());
     }
 
     @Test
@@ -109,8 +115,8 @@ class MonitorStatusTests {
         checkService.check(monitor.getId());
 
         assertEquals(MonitorStatus.DOWN, statusOf(monitor));
-        assertEquals(1, recorder.changes.size());
-        assertEquals(MonitorStatus.UNKNOWN, recorder.changes.get(0).from());
+        assertEquals(1, changes().size());
+        assertEquals(MonitorStatus.UNKNOWN, changes().get(0).from());
     }
 
     @Test
@@ -126,9 +132,9 @@ class MonitorStatusTests {
         checkService.check(monitor.getId());
         checkService.check(monitor.getId());
 
-        assertEquals(2, recorder.changes.size());
-        StatusChange down = recorder.changes.get(0);
-        StatusChange up = recorder.changes.get(1);
+        assertEquals(2, changes().size());
+        StatusChange down = changes().get(0);
+        StatusChange up = changes().get(1);
         assertTrue(down.wentDown());
         assertEquals(MonitorStatus.UP, down.from());
         assertEquals("The page does not contain 'Goodbye'", down.message());
@@ -144,7 +150,7 @@ class MonitorStatusTests {
 
         checkService.check(monitor.getId());
 
-        assertEquals("ops@shop.example", recorder.changes.get(0).alertContact());
+        assertEquals("ops@shop.example", changes().get(0).alertContact());
     }
 
     @Test
@@ -166,8 +172,8 @@ class MonitorStatusTests {
             pool.shutdownNow();
         }
 
-        assertEquals(1, recorder.changes.size());
-        assertEquals(MonitorStatus.UP, recorder.changes.get(0).from());
+        assertEquals(1, changes().size());
+        assertEquals(MonitorStatus.UP, changes().get(0).from());
         assertEquals(MonitorStatus.DOWN, statusOf(monitor));
     }
 
@@ -189,6 +195,20 @@ class MonitorStatusTests {
     /** Flips the monitor between up and down by changing the word its page must contain. */
     private void expectKeyword(Monitor monitor, String keyword) {
         monitorService.update(monitor.getId(), "Test", "http://localhost:" + port + "/hello", 60, keyword, null);
+    }
+
+    /**
+     * The changes the notifier has received. Notifications are sent on a
+     * background thread, one at a time, so waiting for an empty task to run
+     * means every earlier notification has been sent.
+     */
+    private List<StatusChange> changes() {
+        try {
+            notificationExecutor.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        } catch (Exception exception) {
+            throw new IllegalStateException("The notification thread did not finish", exception);
+        }
+        return recorder.changes;
     }
 
     private MonitorStatus statusOf(Monitor monitor) {

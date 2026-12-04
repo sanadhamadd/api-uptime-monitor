@@ -11,6 +11,7 @@ import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Checks monitors by calling their URLs over HTTP, keeps every result, and
@@ -37,6 +40,7 @@ public class CheckService {
     private final CheckRecordRepository checkRecordRepository;
     private final List<Notifier> notifiers;
     private final int historySize;
+    private final ExecutorService notificationExecutor;
 
     /**
      * The RestClient comes from {@link CheckClientConfig}: it only connects to
@@ -46,7 +50,8 @@ public class CheckService {
     public CheckService(MonitorService monitorService, RestClient checkRestClient,
                         UrlGuard urlGuard, UptimeProperties properties,
                         CheckRecordRepository checkRecordRepository, List<Notifier> notifiers,
-                        @Value("${uptime.history-size:1000}") int historySize) {
+                        @Value("${uptime.history-size:1000}") int historySize,
+                        @Qualifier("notificationExecutor") ExecutorService notificationExecutor) {
         if (historySize < 1) {
             throw new IllegalArgumentException("uptime.history-size must be at least 1");
         }
@@ -57,6 +62,7 @@ public class CheckService {
         this.checkRecordRepository = checkRecordRepository;
         this.notifiers = notifiers;
         this.historySize = historySize;
+        this.notificationExecutor = notificationExecutor;
     }
 
     /** Checks the monitor with this id once, stores the outcome and returns it. */
@@ -76,12 +82,22 @@ public class CheckService {
         return result;
     }
 
+    /** Hands a status change to the background thread, so the check does not wait for it. */
+    private void tellNotifiers(StatusChange change) {
+        try {
+            notificationExecutor.execute(() -> sendToEveryNotifier(change));
+        } catch (RejectedExecutionException exception) {
+            // Only happens while the application is shutting down.
+            log.warn("Could not send the change of monitor {}: the application is stopping", change.monitorId());
+        }
+    }
+
     /**
      * Passes a status change to every notifier. Each one is called through the
      * Notifier interface, so this method does not know or care how it sends the
-     * news. A notifier that fails must not stop the others or the check.
+     * news. A notifier that fails must not stop the others.
      */
-    private void tellNotifiers(StatusChange change) {
+    private void sendToEveryNotifier(StatusChange change) {
         for (Notifier notifier : notifiers) {
             try {
                 notifier.notify(change);
