@@ -39,7 +39,7 @@ class SampleMonitorLoaderTest {
 
     private static UptimeProperties properties(boolean allowPrivateTargets) {
         return new UptimeProperties(allowPrivateTargets, null, DataSize.ofMegabytes(1),
-                Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(10));
+                Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(10), 1000);
     }
 
     @Test

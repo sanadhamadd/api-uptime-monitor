@@ -71,7 +71,6 @@ public abstract class HealthCheck {
         return statusCode >= 200 && statusCode < 300;
     }
 
-    /** Reads at most the body limit, in the charset the server named, or UTF-8. */
     /**
      * Whether this kind of check looks at the page itself. A check that only
      * needs the status code says no, and the page is never downloaded.
@@ -80,6 +79,7 @@ public abstract class HealthCheck {
         return true;
     }
 
+    /** Reads at most the body limit, in the charset the server named, or UTF-8. */
     private String readBody(ClientHttpResponse response) throws IOException {
         try (InputStream body = response.getBody()) {
             byte[] bytes = body.readNBytes(limits.maxBodyBytes());

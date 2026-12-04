@@ -284,7 +284,7 @@ class CheckClientTest {
     private RestClient client(UrlGuard guard, Settings settings) {
         UptimeProperties properties = new UptimeProperties(false, null,
                 DataSize.ofBytes(settings.maxBodyBytes()), Duration.ofSeconds(2),
-                settings.readTimeout(), settings.deadline());
+                settings.readTimeout(), settings.deadline(), 1000);
         RequestDeadline deadline = new RequestDeadline(properties.requestDeadline());
         CloseableHttpClient httpClient = CheckClientConfig.createHttpClient(guard, properties, deadline);
         toClose.add(httpClient);

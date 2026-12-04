@@ -4,7 +4,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Version 1.0.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from three pages in the browser: a control room, a live monitor and a status page.
+> Version 1.1.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from three pages in the browser: a control room, a live monitor and a status page.
 
 ## The assignment
 
@@ -53,7 +53,7 @@ The application can also be packaged as a single jar file and run with Java alon
 ```
 
 ```bash
-java -jar target/api-uptime-monitor-1.0.0.jar
+java -jar target/api-uptime-monitor-1.1.0.jar
 ```
 
 Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so the sample monitors, which all call `localhost`, report `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
@@ -250,7 +250,7 @@ A check makes the server call a URL that a client chose, so the application limi
 **API key.** By default the API is open, as the assignment needs. To require a key, set `uptime.api-key`; every call under `/api` must then send it in the `X-API-Key` header, or it gets `401`. `/hello` stays open. Set the key outside the repository, for example:
 
 ```bash
-UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.0.0.jar
+UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.1.0.jar
 ```
 
 ```bash

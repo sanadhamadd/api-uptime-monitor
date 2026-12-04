@@ -19,6 +19,8 @@ import java.time.Duration;
  * @param readTimeout         how long a check waits for each read
  * @param requestDeadline     how long a whole check may take, from connecting
  *                            to reading the last byte
+ * @param historySize         how many of each monitor's most recent checks are
+ *                            kept; older ones are deleted
  */
 @ConfigurationProperties("uptime")
 public record UptimeProperties(
@@ -27,7 +29,14 @@ public record UptimeProperties(
         @DefaultValue("1MB") DataSize maxBodySize,
         @DefaultValue("5s") Duration connectTimeout,
         @DefaultValue("5s") Duration readTimeout,
-        @DefaultValue("10s") Duration requestDeadline) {
+        @DefaultValue("10s") Duration requestDeadline,
+        @DefaultValue("1000") int historySize) {
+
+    public UptimeProperties {
+        if (historySize < 1) {
+            throw new IllegalArgumentException("uptime.history-size must be at least 1");
+        }
+    }
 
     /** True when an API key is configured, so /api requests must send it. */
     public boolean hasApiKey() {
@@ -39,9 +48,9 @@ public record UptimeProperties(
     public String toString() {
         return String.format(
                 "UptimeProperties[allowPrivateTargets=%b, apiKey=%s, maxBodySize=%s, connectTimeout=%s, "
-                        + "readTimeout=%s, requestDeadline=%s]",
+                        + "readTimeout=%s, requestDeadline=%s, historySize=%d]",
                 allowPrivateTargets, hasApiKey() ? "(set)" : "(not set)", maxBodySize,
-                connectTimeout, readTimeout, requestDeadline);
+                connectTimeout, readTimeout, requestDeadline, historySize);
     }
 }
 
