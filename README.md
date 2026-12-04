@@ -4,7 +4,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Version 1.2.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from the browser, where each service is shown in plain language and as a planet in a 3D view.
+> Version 1.2.1. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from the browser, where each service is shown in plain language and as a planet in a 3D view.
 
 ## The assignment
 
@@ -53,7 +53,7 @@ The application can also be packaged as a single jar file and run with Java alon
 ```
 
 ```bash
-java -jar target/api-uptime-monitor-1.2.0.jar
+java -jar target/api-uptime-monitor-1.2.1.jar
 ```
 
 Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so the sample monitors, which all call `localhost`, report `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
@@ -173,13 +173,13 @@ Open `http://localhost:8080/overview`. The browser application has one page per 
 
 **Plain language.** A service card says what a person needs to know: "Working", "Online 100% of the time", "Fast, 22 ms", "The page loads and shows “Hello”", "If it breaks, we tell Backend team". A failed check is explained the same way, for example "The page cannot be found (error 404)" or "It did not answer in time". The status code and the server's own message are one click away under *Technical details*.
 
-**The 3D view.** On the Overview and in each room, the application is the glowing core and each service is a planet circling it: green when it works, amber when it answers slower than one second, red and flickering when it is down, grey before its first check. Services that are checked more often are on closer, faster orbits. Every real check is shown as the HTTP call it is: a spark carries the request, for example `GET /hello`, from the core to the planet and comes back with the response, for example `200 OK · 22 ms`, green if the service answered well and red if it did not. The last exchange is written out in a corner of the view. Drag to turn the view, click a planet to see its service, and use *Full screen* to fill the screen with it, for example on a wall display. The view is drawn with [Three.js](https://threejs.org), which Maven downloads as a WebJar and the application serves itself from `/webjars/three`, so the browser needs no internet connection for it. A browser that cannot draw 3D shows the same information in the cards.
+**The 3D view.** On the Overview and in each room, the application is the glowing core and each service is a planet circling it: green when it works, amber when it answers slower than one second, red and flickering when it is down, grey before its first check. Services that are checked more often are on closer, faster orbits. Every real check is shown as the HTTP call it is: a spark carries the request, for example `GET /hello`, from the core to the planet and comes back with the response, for example `200 OK · 22 ms`, green if the service answered well and red if it did not. The last exchange is written out in a corner of the view. Drag to turn the view, click a planet to see its service, and use *Full screen* to fill the screen with it, for example on a wall display. The view is drawn with [Three.js](https://threejs.org), which Maven downloads as a WebJar and the application serves itself from `/webjars/three`, so the browser needs no internet connection for it. Where WebGL is switched off, for example when a browser's graphics acceleration is disabled, the same scene is drawn on a plain canvas instead (`orbit-flat.js`), so the view appears in every browser.
 
 **Alerts in the browser.** While any page is open, a new alert appears at the bottom of the screen, the tab's title and icon show how many services are down, and the Alerts page can switch on a soft sound and desktop notifications.
 
 **API key.** If the server needs an API key, open *API key* at the bottom of the sidebar; the pages keep it for this browser tab only.
 
-The pages use the Figtree and Source Code Pro fonts from Google Fonts; without an internet connection they fall back to the system fonts. The files are in `src/main/resources/static`: one `.html` and one `.js` file per page, the shared `app.js` and `app.css`, and `orbit.js` for the 3D view.
+The pages use the Figtree and Source Code Pro fonts from Google Fonts; without an internet connection they fall back to the system fonts. The files are in `src/main/resources/static`: one `.html` and one `.js` file per page, the shared `app.js` and `app.css`, and three files for the orbit: `orbit.js` (real 3D), `orbit-flat.js` (the same scene without WebGL) and `orbit-ui.js` (what the two share).
 
 ## How to call the endpoints
 
@@ -290,7 +290,7 @@ A check makes the server call a URL that a client chose, so the application limi
 **API key.** By default the API is open, as the assignment needs. To require a key, set `uptime.api-key`; every call under `/api` must then send it in the `X-API-Key` header, or it gets `401`. `/hello` stays open. Set the key outside the repository, for example:
 
 ```bash
-UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.2.0.jar
+UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.2.1.jar
 ```
 
 ```bash

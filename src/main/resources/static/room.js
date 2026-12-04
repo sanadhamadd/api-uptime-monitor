@@ -1,6 +1,7 @@
 /* One room: its services in 3D, and a card for each of them. */
 import { $, el, api, icon, mountShell, loadAll, poll, afterLoad, serviceCard, stateOf, plainResult, httpExchange, toast }
     from '/app.js';
+import { openOrbit } from '/orbit-ui.js';
 
 mountShell();
 
@@ -12,14 +13,9 @@ let members = [];
 let firstLoad = true;
 const seenChecks = new Set();
 
+/** Opens the orbit: real 3D where the browser can, otherwise the same scene drawn flat. */
 async function startOrbit() {
-    try {
-        const { createOrbit } = await import('/orbit.js');
-        orbit = createOrbit($('orbit'), { onSelect: select });
-    } catch (error) {
-        $('orbit').append(el('div', { class: 'orbit-fallback' },
-            'The 3D view is not available in this browser. The cards below show the same services.'));
-    }
+    orbit = await openOrbit($('orbit'), { onSelect: select });
 }
 
 function select(serviceId) {

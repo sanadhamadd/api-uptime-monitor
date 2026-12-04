@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
@@ -57,6 +58,18 @@ class PageTests {
         mockMvc.perform(get("/orbit.js"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/webjars/three/build/three.module.js")));
+    }
+
+    @Test
+    void theOrbitCanAlsoBeDrawnWithoutWebGl() throws Exception {
+        // The flat drawing must not depend on the 3D library, or it could not replace it.
+        mockMvc.perform(get("/orbit-flat.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("webjars"))));
+        // The shared code tries real 3D first and the flat drawing second.
+        mockMvc.perform(get("/orbit-ui.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("['/orbit.js', '/orbit-flat.js']")));
     }
 
     @Test
