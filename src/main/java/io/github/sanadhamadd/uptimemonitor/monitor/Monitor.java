@@ -24,14 +24,16 @@ import java.time.Instant;
  * contain that text to count as up. The alert contact is optional too: who
  * should hear when the monitor goes down, such as a person or a team address.
  *
- * The status says whether the URL was up at the most recent check. Only the
- * checks change it, through {@link MonitorService#recordStatus}.
+ * The status says whether the URL was up at the most recent check. Checks
+ * change it, through {@link MonitorService#recordStatus}; a new URL starts it
+ * again from UNKNOWN, because the old status was about a different address.
  */
 @Entity
 @Table(name = "monitors")
 public class Monitor {
 
     public static final int MIN_INTERVAL_SECONDS = 10;
+    public static final int MAX_INTERVAL_SECONDS = 86_400;   // one day
     public static final int MAX_NAME_LENGTH = 100;
     public static final int MAX_URL_LENGTH = 2000;
     public static final int MAX_KEYWORD_LENGTH = 200;
@@ -77,8 +79,15 @@ public class Monitor {
         if (name == null || name.isBlank()) {
             throw new InvalidMonitorException("The monitor name must not be blank");
         }
-        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
+        name = name.strip();
+        if (name.length() > MAX_NAME_LENGTH) {
+            throw new InvalidMonitorException("The monitor name must be at most " + MAX_NAME_LENGTH + " characters");
+        }
+        if (url == null || !(startsWithIgnoringCase(url, "http://") || startsWithIgnoringCase(url, "https://"))) {
             throw new InvalidMonitorException("The monitor URL must start with http:// or https://");
+        }
+        if (url.length() > MAX_URL_LENGTH) {
+            throw new InvalidMonitorException("The monitor URL must be at most " + MAX_URL_LENGTH + " characters");
         }
         if (!isCallable(url)) {
             throw new InvalidMonitorException("The monitor URL is not a valid web address");
@@ -91,12 +100,17 @@ public class Monitor {
             throw new InvalidMonitorException(
                     "The alert contact must be at most " + MAX_CONTACT_LENGTH + " characters");
         }
-        if (intervalSeconds < MIN_INTERVAL_SECONDS) {
-            throw new InvalidMonitorException(
-                    "The check interval must be at least " + MIN_INTERVAL_SECONDS + " seconds");
+        if (intervalSeconds < MIN_INTERVAL_SECONDS || intervalSeconds > MAX_INTERVAL_SECONDS) {
+            throw new InvalidMonitorException("The check interval must be between "
+                    + MIN_INTERVAL_SECONDS + " and " + MAX_INTERVAL_SECONDS + " seconds");
         }
+        boolean newUrl = this.url != null && !this.url.equals(url);
         this.name = name;
         this.url = url;
+        if (newUrl) {
+            this.status = MonitorStatus.UNKNOWN;
+            this.statusChangedAt = null;
+        }
         this.intervalSeconds = intervalSeconds;
         // A blank keyword means the same as no keyword.
         this.expectedKeyword = blankToNull(expectedKeyword);
@@ -105,6 +119,10 @@ public class Monitor {
 
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.strip();
+    }
+
+    private static boolean startsWithIgnoringCase(String text, String prefix) {
+        return text.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
     /** True when the URL can be parsed and names a host, so an HTTP call to it is possible. */

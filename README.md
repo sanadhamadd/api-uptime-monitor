@@ -36,7 +36,7 @@ On Windows, use `mvnw.cmd spring-boot:run`.
 
 The application starts on `http://localhost:8080`. Stop it with `Ctrl+C`.
 
-`./mvnw spring-boot:run` starts the application with the `dev` profile, which lets checks call `localhost`. That is what the sample monitors and the examples below need; see [Security](#security).
+`./mvnw spring-boot:run` starts the application with the `dev` profile, which lets checks call `localhost`. That is what the sample monitors and the examples below need; see [Security](#security). Because of that, the dev server only answers on this computer (`127.0.0.1`), not to other machines on the network.
 
 In IntelliJ IDEA, open the project folder, wait for Maven to finish loading, then pick **Uptime Monitor (dev)** in the run menu at the top of the window and click Run. That shared run configuration, in the `.run` folder, starts `UptimeMonitorApplication` with the `dev` profile. Running the `main` method another way starts the application without it, with the safe defaults described below.
 
@@ -75,7 +75,7 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | GET | `/api/monitors/{id}/checks` | Lists the monitor's most recent checks, newest first; accepts an optional `limit` from 1 to 100 (default 20) | 200, 400, 404 |
 | GET | `/api/monitors/{id}/uptime` | Returns the uptime percentage, the average response time and the last check | 200, 404 |
 
-A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. It can name an `alertContact`, such as a person or a team address, who should hear when it goes down. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them.
+A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds`: a whole number of seconds between 10 and 86400. The name is stored without surrounding spaces. It can also have an `expectedKeyword`: text the page must contain. It can name an `alertContact`, such as a person or a team address, who should hear when it goes down. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them. Giving a monitor a new URL starts its status and history afresh, because the old checks were of another address.
 
 When an API key is set, every `/api` call without it returns `401`; see [Security](#security).
 
@@ -87,6 +87,8 @@ A check sends an HTTP GET to the monitor's URL. It waits at most 5 seconds to co
 
 - Without an `expectedKeyword`, the URL is up when it answers with a 2xx status code.
 - With an `expectedKeyword`, the URL is up when it answers with a 2xx status code and the page contains that text. Only the first 1 MiB of the page is read and searched.
+
+Without an `expectedKeyword` only the status code matters, so the page itself is not downloaded.
 
 Redirects are not followed: a URL that answers `301` or `302` is reported as down with that status.
 
@@ -114,7 +116,7 @@ Every check is stored, whether it was automatic or requested with `POST /api/mon
 - `GET /api/monitors/{id}/checks` lists the most recent ones, newest first.
 - `GET /api/monitors/{id}/uptime` sums them up: `totalChecks`, `upChecks`, `uptimePercent` (from 0 to 100, rounded to two decimals), `averageResponseTimeMillis` (over the checks that got an answer) and `lastCheck`. Before the first check, `uptimePercent` and `lastCheck` are `null`.
 
-Deleting a monitor deletes its history too. The history is kept in the in-memory database, so it is cleared when the application stops.
+Deleting a monitor deletes its history too. The history is kept in the in-memory database, so it is cleared when the application stops. At most the last 1,000 checks of each monitor are kept, so the history cannot grow without limit; the uptime figures are worked out over those checks, by the database.
 
 Monitors are checked one after another. A URL that does not answer holds up the round for at most the 10-second limit, so the other monitors may be checked a few seconds late. Automatic checks can be switched off with `uptime.scheduler-enabled=false`.
 
@@ -124,7 +126,7 @@ A new monitor's `status` is `UNKNOWN`. Each check, automatic or requested, sets 
 
 When the status changes, every notifier is told. The first check of a new monitor only counts as a change when it finds the URL down, so starting the application does not report every monitor as "back up". Each notifier implements the [`Notifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/Notifier.java) interface:
 
-- [`LogNotifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/LogNotifier.java) is always on. It writes a warning to the application log when a monitor goes down and a note when it comes back up, for example `Monitor 2 'Missing page' is DOWN: Expected a 2xx status but got 404`.
+- [`LogNotifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/LogNotifier.java) is always on. It writes a warning to the application log when a monitor goes down and a note when it comes back up, for example `Monitor 6 'Missing page (fails on purpose)' is DOWN: Expected a 2xx status but got 404 (alert for Backend team)`.
 - [`WebhookNotifier`](src/main/java/io/github/sanadhamadd/uptimemonitor/notify/WebhookNotifier.java) is on when `uptime.webhook-url` is set. It sends each change as JSON in an HTTP POST to that URL, which can be a chat service's incoming webhook or any HTTP endpoint:
 
 ```bash
@@ -132,10 +134,10 @@ When the status changes, every notifier is told. The first check of a new monito
 ```
 
 ```json
-{"monitorId": 2, "monitorName": "Missing page", "url": "http://localhost:8080/no-such-page", "from": "UNKNOWN", "to": "DOWN", "message": "Expected a 2xx status but got 404", "changedAt": "2026-11-30T09:17:13.930769Z"}
+{"monitorId": 6, "monitorName": "Missing page (fails on purpose)", "url": "http://localhost:8080/no-such-page", "alertContact": "Backend team", "from": "UNKNOWN", "to": "DOWN", "message": "Expected a 2xx status but got 404", "changedAt": "2026-12-04T09:17:13.930769Z"}
 ```
 
-A notifier that fails, such as a webhook that cannot be reached, is logged and skipped; the check and the other notifiers carry on.
+Notifications are sent in the background, one at a time and in order, so a slow webhook never delays a check. A notifier that fails, such as a webhook that cannot be reached, is logged and skipped; the other notifiers carry on.
 
 Open `http://localhost:8080/` in a browser to see the status page. It lists every monitor's name, status, uptime, last response time and last check, and reloads itself every 30 seconds. It shows names but not URLs, because it stays open to anyone who can reach the application, even when an API key protects `/api`.
 
@@ -266,6 +268,7 @@ curl -H "X-API-Key: change-me" http://localhost:8080/api/monitors
 | `uptime.connect-timeout`, `uptime.read-timeout` | `5s` | The longest a check waits to connect, and for each read. The webhook uses the same limits |
 | `uptime.webhook-url` | not set | When set, every status change is sent to this URL; see [Status, notifications and the status page](#status-notifications-and-the-status-page) |
 | `uptime.scheduler-enabled` | `true` | When `false`, monitors are only checked on request |
+| `uptime.history-size` | `1000` | How many of each monitor's most recent checks are kept |
 
 ## Project structure
 
@@ -288,7 +291,7 @@ A request passes through three layers: a controller receives the HTTP call, a se
 
 | Concept | Where |
 | ------- | ----- |
-| Encapsulation | `Monitor` has private fields and no setters; it can only change through `update`, which checks every value. `CheckResult` is immutable |
+| Encapsulation | `Monitor` has private fields and no setters. Its details change only through `update`, which checks every value; its status changes only through the status update that checks make. `CheckResult` is immutable |
 | Packages | One package per feature, listed above |
 | Inheritance and abstract classes | `StatusCodeCheck` and `KeywordCheck` extend the abstract class `HealthCheck` and implement its abstract method `evaluate` |
 | Polymorphism | `CheckService` calls `run` on a `HealthCheck` without needing to know which subclass it is, and calls `notify` on every `Notifier` in a `List<Notifier>` without knowing how each one sends the news |

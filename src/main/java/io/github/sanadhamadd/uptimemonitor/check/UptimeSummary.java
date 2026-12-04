@@ -1,9 +1,7 @@
 package io.github.sanadhamadd.uptimemonitor.check;
 
-import java.util.List;
-
 /**
- * Figures about all the stored checks of one monitor.
+ * Figures about the stored checks of one monitor.
  *
  * @param uptimePercent             the share of checks that were up, from 0 to 100,
  *                                  or null when the monitor has not been checked
@@ -18,39 +16,16 @@ public record UptimeSummary(
         Long averageResponseTimeMillis,
         CheckRecordResponse lastCheck) {
 
-    /** Works out the summary from a monitor's records, in any order. */
-    public static UptimeSummary of(Long monitorId, List<CheckRecord> records) {
-        int total = records.size();
-        int up = (int) records.stream().filter(CheckRecord::isUp).count();
-
-        Double uptimePercent = null;
-        if (total > 0) {
-            // Rounded to two decimals, for example 99.31
-            uptimePercent = Math.round(up * 10_000.0 / total) / 100.0;
-        }
-
-        Long averageResponseTime = null;
-        List<CheckRecord> answered = records.stream()
-                .filter(record -> record.getStatusCode() != null)
-                .toList();
-        if (!answered.isEmpty()) {
-            averageResponseTime = Math.round(answered.stream()
-                    .mapToLong(CheckRecord::getResponseTimeMillis)
-                    .average()
-                    .orElse(0));
-        }
-
-        CheckRecordResponse last = null;
-        for (CheckRecord record : records) {
-            if (last == null || isLater(record, last)) {
-                last = CheckRecordResponse.from(record);
-            }
-        }
+    /** Works out the summary from the totals the database added up and the latest check, if any. */
+    public static UptimeSummary of(Long monitorId, UptimeTotals totals, CheckRecord lastCheck) {
+        int total = totals.checks().intValue();
+        int up = totals.upChecks().intValue();
+        // Rounded to two decimals, for example 99.31
+        Double uptimePercent = total == 0 ? null : Math.round(up * 10_000.0 / total) / 100.0;
+        Long averageResponseTime = totals.averageResponseTimeMillis() == null
+                ? null : Math.round(totals.averageResponseTimeMillis());
+        CheckRecordResponse last = lastCheck == null ? null : CheckRecordResponse.from(lastCheck);
         return new UptimeSummary(monitorId, total, up, uptimePercent, averageResponseTime, last);
-    }
-
-    private static boolean isLater(CheckRecord record, CheckRecordResponse current) {
-        return !record.getCheckedAt().isBefore(current.checkedAt());
     }
 }
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorRepository;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -54,14 +56,14 @@ class CheckHistoryTests {
     void everyCheckIsStoredAndListedNewestFirst() {
         Monitor monitor = save("/hello", null);
         post("/check", monitor);
-        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null, null);
+        monitorService.update(monitor.getId(), "Now down", url("/hello"), 60, "Goodbye", null);
         post("/check", monitor);
 
         JsonNode history = get("/checks", monitor).getBody();
 
         assertEquals(2, history.size());
-        assertEquals(404, history.get(0).get("statusCode").asInt());
-        assertEquals(200, history.get(1).get("statusCode").asInt());
+        assertFalse(history.get(0).get("up").asBoolean());
+        assertTrue(history.get(1).get("up").asBoolean());
     }
 
     @Test
@@ -102,7 +104,7 @@ class CheckHistoryTests {
     void uptimeIsTheShareOfChecksThatWereUp() {
         Monitor monitor = save("/hello", null);
         post("/check", monitor);
-        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null, null);
+        monitorService.update(monitor.getId(), "Now down", url("/hello"), 60, "Goodbye", null);
         post("/check", monitor);
 
         JsonNode uptime = get("/uptime", monitor).getBody();
@@ -122,6 +124,31 @@ class CheckHistoryTests {
         assertEquals(0, uptime.get("totalChecks").asInt());
         assertTrue(uptime.get("uptimePercent").isNull());
         assertTrue(uptime.get("lastCheck").isNull());
+    }
+
+    @Test
+    void aNewUrlStartsANewHistoryAndStatus() {
+        Monitor monitor = save("/hello", null);
+        post("/check", monitor);
+        assertEquals(1, checkRecordRepository.count());
+
+        Monitor moved = monitorService.update(monitor.getId(), "Moved", url("/api/monitors"), 60, null, null);
+
+        assertEquals(MonitorStatus.UNKNOWN, moved.getStatus());
+        assertNull(moved.getStatusChangedAt());
+        assertEquals(0, get("/checks", monitor).getBody().size());
+        assertEquals(0, get("/uptime", monitor).getBody().get("totalChecks").asInt());
+    }
+
+    @Test
+    void keepingTheSameUrlKeepsTheHistory() {
+        Monitor monitor = save("/hello", null);
+        post("/check", monitor);
+
+        monitorService.update(monitor.getId(), "Renamed", url("/hello"), 30, "Hello", "ops@example.com");
+
+        assertEquals(1, get("/checks", monitor).getBody().size());
+        assertEquals(MonitorStatus.UP, monitorService.findById(monitor.getId()).getStatus());
     }
 
     @Test

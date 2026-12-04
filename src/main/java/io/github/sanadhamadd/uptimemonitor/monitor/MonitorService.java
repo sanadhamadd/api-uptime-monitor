@@ -2,6 +2,7 @@ package io.github.sanadhamadd.uptimemonitor.monitor;
 
 import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
@@ -15,10 +16,12 @@ public class MonitorService {
 
     private final MonitorRepository monitorRepository;
     private final UrlGuard urlGuard;
+    private final ApplicationEventPublisher events;
 
-    public MonitorService(MonitorRepository monitorRepository, UrlGuard urlGuard) {
+    public MonitorService(MonitorRepository monitorRepository, UrlGuard urlGuard, ApplicationEventPublisher events) {
         this.monitorRepository = monitorRepository;
         this.urlGuard = urlGuard;
+        this.events = events;
     }
 
     public List<Monitor> findAll() {
@@ -40,8 +43,13 @@ public class MonitorService {
                           String alertContact) {
         Monitor monitor = findById(id);
         checkUrl(url);
+        String oldUrl = monitor.getUrl();
         monitor.update(name, url, intervalSeconds, expectedKeyword, alertContact);
-        return monitorRepository.save(monitor);
+        Monitor saved = monitorRepository.save(monitor);
+        if (!oldUrl.equals(saved.getUrl())) {
+            events.publishEvent(new MonitorUrlChanged(id));
+        }
+        return saved;
     }
 
     public void delete(Long id) {
@@ -54,15 +62,25 @@ public class MonitorService {
      * first check of a new monitor is only reported when it finds the URL down.
      */
     public Optional<StatusChange> recordStatus(Monitor monitor, boolean up, String message, Instant checkedAt) {
-        MonitorStatus before = monitor.getStatus();
         MonitorStatus after = MonitorStatus.of(up);
-        boolean changed = monitorRepository.updateStatus(monitor.getId(), after, checkedAt) == 1;
-        if (!changed || (before == MonitorStatus.UNKNOWN && after == MonitorStatus.UP)) {
-            return Optional.empty();
+        // The status is read from the database, not from the monitor object, which
+        // may be out of date when another check of the same monitor ran meanwhile.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Optional<MonitorStatus> current = monitorRepository.findStatusById(monitor.getId());
+            if (current.isEmpty() || current.get() == after) {
+                return Optional.empty();
+            }
+            MonitorStatus before = current.get();
+            if (monitorRepository.changeStatus(monitor.getId(), before, after, checkedAt) == 1) {
+                if (before == MonitorStatus.UNKNOWN && after == MonitorStatus.UP) {
+                    return Optional.empty();
+                }
+                return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
+                        monitor.getAlertContact(), before, after, message, checkedAt));
+            }
+            // Another check changed the status between the read and the update: read it again.
         }
-        return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
-                monitor.getAlertContact(),
-                before, after, message, checkedAt));
+        return Optional.empty();
     }
 
     /** Refuses a URL that a check must not call, such as one on a private network. */

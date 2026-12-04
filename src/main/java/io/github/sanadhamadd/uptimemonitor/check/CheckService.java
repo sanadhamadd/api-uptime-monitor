@@ -2,18 +2,27 @@ package io.github.sanadhamadd.uptimemonitor.check;
 
 import io.github.sanadhamadd.uptimemonitor.UptimeProperties;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorUrlChanged;
 import io.github.sanadhamadd.uptimemonitor.monitor.StatusChange;
 import io.github.sanadhamadd.uptimemonitor.notify.Notifier;
 import io.github.sanadhamadd.uptimemonitor.security.UnsafeUrlException;
 import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Checks monitors by calling their URLs over HTTP, keeps every result, and
@@ -30,6 +39,8 @@ public class CheckService {
     private final CheckLimits limits;
     private final CheckRecordRepository checkRecordRepository;
     private final List<Notifier> notifiers;
+    private final int historySize;
+    private final ExecutorService notificationExecutor;
 
     /**
      * The RestClient comes from {@link CheckClientConfig}: it only connects to
@@ -38,31 +49,55 @@ public class CheckService {
      */
     public CheckService(MonitorService monitorService, RestClient checkRestClient,
                         UrlGuard urlGuard, UptimeProperties properties,
-                        CheckRecordRepository checkRecordRepository, List<Notifier> notifiers) {
+                        CheckRecordRepository checkRecordRepository, List<Notifier> notifiers,
+                        @Value("${uptime.history-size:1000}") int historySize,
+                        @Qualifier("notificationExecutor") ExecutorService notificationExecutor) {
+        if (historySize < 1) {
+            throw new IllegalArgumentException("uptime.history-size must be at least 1");
+        }
         this.monitorService = monitorService;
         this.restClient = checkRestClient;
         this.urlGuard = urlGuard;
         this.limits = CheckLimits.from(properties);
         this.checkRecordRepository = checkRecordRepository;
         this.notifiers = notifiers;
+        this.historySize = historySize;
+        this.notificationExecutor = notificationExecutor;
     }
 
     /** Checks the monitor with this id once, stores the outcome and returns it. */
     public CheckResult check(Long monitorId) {
         Monitor monitor = monitorService.findById(monitorId);
         CheckResult result = run(monitor);
-        checkRecordRepository.save(new CheckRecord(monitor, result));
+        try {
+            checkRecordRepository.save(new CheckRecord(monitor, result));
+        } catch (DataIntegrityViolationException exception) {
+            // The monitor was deleted while its URL was being called, so its
+            // result has nothing to belong to.
+            throw new MonitorNotFoundException(monitorId);
+        }
+        keepOnlyTheNewestChecks(monitorId);
         monitorService.recordStatus(monitor, result.isUp(), result.getMessage(), result.getCheckedAt())
                 .ifPresent(this::tellNotifiers);
         return result;
     }
 
+    /** Hands a status change to the background thread, so the check does not wait for it. */
+    private void tellNotifiers(StatusChange change) {
+        try {
+            notificationExecutor.execute(() -> sendToEveryNotifier(change));
+        } catch (RejectedExecutionException exception) {
+            // Only happens while the application is shutting down.
+            log.warn("Could not send the change of monitor {}: the application is stopping", change.monitorId());
+        }
+    }
+
     /**
      * Passes a status change to every notifier. Each one is called through the
      * Notifier interface, so this method does not know or care how it sends the
-     * news. A notifier that fails must not stop the others or the check.
+     * news. A notifier that fails must not stop the others.
      */
-    private void tellNotifiers(StatusChange change) {
+    private void sendToEveryNotifier(StatusChange change) {
         for (Notifier notifier : notifiers) {
             try {
                 notifier.notify(change);
@@ -73,16 +108,34 @@ public class CheckService {
         }
     }
 
+    /** A monitor with a new URL starts a new history: the old checks were of another address. */
+    @EventListener
+    public void forgetOldChecks(MonitorUrlChanged event) {
+        checkRecordRepository.deleteByMonitorId(event.monitorId());
+    }
+
     /** The newest stored checks of a monitor, newest first. */
     public List<CheckRecord> history(Long monitorId, int limit) {
         monitorService.findById(monitorId);
         return checkRecordRepository.findByMonitorIdOrderByCheckedAtDescIdDesc(monitorId, Limit.of(limit));
     }
 
-    /** The uptime figures of a monitor, from all its stored checks. */
+    /** The uptime figures of a monitor, from its stored checks. The database does the counting. */
     public UptimeSummary uptime(Long monitorId) {
         monitorService.findById(monitorId);
-        return UptimeSummary.of(monitorId, checkRecordRepository.findByMonitorId(monitorId));
+        return UptimeSummary.of(monitorId, checkRecordRepository.totalsFor(monitorId),
+                checkRecordRepository.findFirstByMonitorIdOrderByCheckedAtDescIdDesc(monitorId).orElse(null));
+    }
+
+    /**
+     * Deletes the oldest checks of a monitor once it has more than the history
+     * size, so the database does not grow for as long as the application runs.
+     */
+    private void keepOnlyTheNewestChecks(Long monitorId) {
+        List<Long> firstIdTooMany = checkRecordRepository.findIdsNewestFirst(monitorId, PageRequest.of(historySize, 1));
+        if (!firstIdTooMany.isEmpty()) {
+            checkRecordRepository.deleteOldest(monitorId, firstIdTooMany.get(0));
+        }
     }
 
     private CheckResult run(Monitor monitor) {
