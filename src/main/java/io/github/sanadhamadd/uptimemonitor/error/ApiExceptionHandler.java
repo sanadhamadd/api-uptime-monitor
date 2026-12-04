@@ -2,6 +2,8 @@ package io.github.sanadhamadd.uptimemonitor.error;
 
 import io.github.sanadhamadd.uptimemonitor.monitor.InvalidMonitorException;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorNotFoundException;
+import io.github.sanadhamadd.uptimemonitor.room.InvalidRoomException;
+import io.github.sanadhamadd.uptimemonitor.room.RoomNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -34,8 +36,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
-    @ExceptionHandler(MonitorNotFoundException.class)
-    public ProblemDetail handleNotFound(MonitorNotFoundException exception) {
+    @ExceptionHandler({MonitorNotFoundException.class, RoomNotFoundException.class})
+    public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
@@ -50,9 +52,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "Something went wrong on the server. The error has been logged.");
     }
 
-    /** A monitor refused its values, for example a URL that cannot be called. */
-    @ExceptionHandler(InvalidMonitorException.class)
-    public ProblemDetail handleInvalidMonitor(InvalidMonitorException exception) {
+    /** A monitor or a room refused its values, for example a URL that cannot be called. */
+    @ExceptionHandler({InvalidMonitorException.class, InvalidRoomException.class})
+    public ProblemDetail handleInvalidValues(IllegalArgumentException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 

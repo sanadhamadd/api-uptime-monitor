@@ -12,7 +12,7 @@
 
     <groupId>io.github.sanadhamadd</groupId>
     <artifactId>api-uptime-monitor</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <name>api-uptime-monitor</name>
     <description>Monitors the availability of HTTP endpoints and serves the results through a REST API</description>
 
@@ -37,6 +37,20 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+
+        <!-- Three.js draws the 3D view of the monitors. It is packaged as a WebJar, so Maven
+             downloads it like any other dependency and the application serves it from
+             /webjars/three/..., with no internet needed in the browser. The locator lets
+             pages leave the version number out of that address. -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>three</artifactId>
+            <version>0.187.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>webjars-locator-lite</artifactId>
         </dependency>
 
         <dependency>

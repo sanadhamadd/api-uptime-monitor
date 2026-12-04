@@ -39,7 +39,7 @@ class StatusPageTests {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("Shop")))
-                .andExpect(content().string(containsString("UNKNOWN")))
+                .andExpect(content().string(containsString("Not checked yet")))
                 .andExpect(content().string(containsString("Not yet")));
     }
 

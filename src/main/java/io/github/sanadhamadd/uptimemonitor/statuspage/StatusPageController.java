@@ -4,6 +4,7 @@ import io.github.sanadhamadd.uptimemonitor.check.CheckService;
 import io.github.sanadhamadd.uptimemonitor.check.UptimeSummary;
 import io.github.sanadhamadd.uptimemonitor.monitor.Monitor;
 import io.github.sanadhamadd.uptimemonitor.monitor.MonitorService;
+import io.github.sanadhamadd.uptimemonitor.monitor.MonitorStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,8 +54,17 @@ public class StatusPageController {
         String responseTime = summary.lastCheck() == null || summary.lastCheck().statusCode() == null
                 ? "–" : summary.lastCheck().responseTimeMillis() + " ms";
         String lastChecked = summary.lastCheck() == null ? "Not yet" : TIME.format(summary.lastCheck().checkedAt());
-        return new StatusRow(monitor.getName(), monitor.getStatus().name(), uptime, responseTime,
-                lastChecked, monitor.getIntervalSeconds());
+        return new StatusRow(monitor.getName(), monitor.getStatus().name(), labelOf(monitor.getStatus()),
+                uptime, responseTime, lastChecked, monitor.getIntervalSeconds());
+    }
+
+    /** The words a visitor reads for a status. */
+    private static String labelOf(MonitorStatus status) {
+        return switch (status) {
+            case UP -> "Working";
+            case DOWN -> "Down";
+            case UNKNOWN -> "Not checked yet";
+        };
     }
 }
 

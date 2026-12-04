@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>History · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="history">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>History</h1>
+            <p class="lead">Every check the app has made, newest first. Use the filters to look at one service or only the checks that failed.</p>
+        </div>
+    </header>
+
+    <section class="panel">
+        <div class="toolbar">
+            <label>Service <select id="filter-service"><option value="">All services</option></select></label>
+            <label>Result <select id="filter-result">
+                <option value="">All checks</option><option value="up">Passed</option><option value="down">Failed</option>
+            </select></label>
+            <span class="muted small" id="count"></span>
+        </div>
+        <table>
+            <thead><tr><th>When</th><th>Service</th><th>What we found</th><th class="num">Speed</th><th class="num">Status code</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </section>
+</main>
+<script type="module" src="/history.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->

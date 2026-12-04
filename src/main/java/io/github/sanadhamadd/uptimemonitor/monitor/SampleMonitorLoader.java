@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,7 @@ import java.util.List;
  * there is always one monitor that is down and shows what an alert looks like.
  */
 @Component
+@Order(1)
 public class SampleMonitorLoader implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(SampleMonitorLoader.class);
@@ -56,8 +58,8 @@ public class SampleMonitorLoader implements ApplicationRunner {
                 new Monitor("This application", base + "/hello", 60, "Hello"),
                 new Monitor("Monitors API", base + "/api/monitors", 15, null, "Backend team"),
                 new Monitor("Status page", base + "/", 20, "Status"),
-                new Monitor("Control room page", base + "/dashboard", 30, "Uptime Control Room"),
-                new Monitor("Live monitor page", base + "/live", 30, "Live monitor"),
+                new Monitor("Overview page", base + "/overview", 30, "Overview"),
+                new Monitor("Services page", base + "/services", 30, "Services"),
                 new Monitor("Missing page (fails on purpose)", base + "/no-such-page", 20, null, "Backend team"));
     }
 }

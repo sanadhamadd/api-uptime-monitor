@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Overview · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="overview">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>Overview</h1>
+            <p class="lead">See at a glance whether everything you watch is working. Each planet is one of your services; the light in the middle is this app, checking them.</p>
+        </div>
+        <a class="btn primary" href="/services?add=1">Add a service</a>
+    </header>
+
+    <section class="howto" id="howto" hidden>
+        <div class="step"><b>1</b><div><strong>Add a service</strong><span>Give it a name and a web address.</span></div></div>
+        <div class="step"><b>2</b><div><strong>The app checks it</strong><span>It opens the address on a schedule and notes the answer.</span></div></div>
+        <div class="step"><b>3</b><div><strong>You hear about problems</strong><span>If it stops working, it turns red here and an alert goes out.</span></div></div>
+        <button class="btn small quiet" type="button" id="howto-close">Got it</button>
+    </section>
+
+    <section class="headline" id="headline" aria-live="polite">
+        <span class="light"></span>
+        <div><strong id="headline-title">Loading your services…</strong><span id="headline-detail" class="muted"></span></div>
+    </section>
+    <section class="tiles" id="tiles"></section>
+
+    <section class="split">
+        <div>
+        <div class="orbit" id="orbit">
+            <div class="orbit-labels"></div>
+            <p class="orbit-hint">Drag to turn. Click a planet to see its service.</p>
+        </div>
+        <div class="legend">
+            <span><i class="dot UP"></i>Working</span>
+            <span><i class="dot SLOW"></i>Slow (over 1 second)</span>
+            <span><i class="dot DOWN"></i>Down</span>
+            <span><i class="dot"></i>Not checked yet</span>
+            <span>A spark is one HTTP request going out and its response coming back.</span>
+        </div>
+        </div>
+        <div id="selected"></div>
+    </section>
+
+    <section class="two gap-top">
+        <div class="panel"><h2>Needs attention</h2><div id="attention" class="attention"></div></div>
+        <div class="panel"><h2>Latest checks</h2><ol id="activity" class="feed"></ol></div>
+    </section>
+</main>
+<script type="module" src="/overview.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->

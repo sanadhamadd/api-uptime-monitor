@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Services · Uptime Monitor</title>
+    <link rel="icon" href="data:,">
+    <!-- The Figtree and Source Code Pro fonts come from Google Fonts.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/app.css">
+    <script>if (localStorage.getItem('uptime-side') === 'collapsed') document.documentElement.classList.add('side-collapsed');</script>
+</head>
+<body data-page="services">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>Services</h1>
+            <p class="lead">A service is a website or web address you want watched. Add one, and the app checks it on a schedule and tells you how it is doing.</p>
+        </div>
+        <button class="btn primary" type="button" id="add-button">Add a service</button>
+    </header>
+
+    <section class="panel gap-bottom" id="form-panel" hidden>
+        <div class="panel-head"><h2 id="form-title">Add a service</h2></div>
+        <form id="service-form" novalidate>
+            <p id="form-error" class="form-error" hidden></p>
+            <div class="two">
+                <div>
+                    <label>Name <input name="name" placeholder="Online shop" required></label>
+                    <span class="field-error" data-for="name"></span>
+                    <label>Web address <input name="url" placeholder="https://shop.example.com" required></label>
+                    <span class="field-error" data-for="url"></span>
+                    <label>How often to check, in seconds <input name="intervalSeconds" type="number" value="60" min="10" max="86400"></label>
+                    <span class="field-error" data-for="intervalSeconds"></span>
+                </div>
+                <div>
+                    <label>Text the page must show (optional)
+                        <span class="hint">Catches a page that opens but shows the wrong thing, such as an error message.</span>
+                        <input name="expectedKeyword" placeholder="Welcome"></label>
+                    <span class="field-error" data-for="expectedKeyword"></span>
+                    <label>Who to tell if it breaks (optional) <input name="alertContact" placeholder="Sara, on call: ops@shop.example"></label>
+                    <span class="field-error" data-for="alertContact"></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn primary" type="submit" id="form-submit">Add service</button>
+                <button class="btn quiet" type="button" id="form-cancel">Cancel</button>
+            </div>
+            <p class="muted small gap-top">Try an example, each one runs on this app:</p>
+            <div class="chips" id="examples"></div>
+        </form>
+    </section>
+
+    <section class="grid" id="services"></section>
+</main>
+<script type="module" src="/services.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->
