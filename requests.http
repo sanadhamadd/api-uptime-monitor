@@ -15,19 +15,19 @@ GET {{host}}/
 ### Greeting
 GET {{host}}/hello?name=Sanad
 
-### List all monitors (contains the sample monitor, id 1)
+### List all monitors (contains the six sample monitors, ids 1 to 6)
 GET {{host}}/api/monitors
 
-### Check the sample monitor: the application calls its own /hello endpoint
+### Check monitor 1: the application calls its own /hello endpoint
 POST {{host}}/api/monitors/1/check
 
-### The sample monitor's stored checks, newest first (automatic checks included)
+### Monitor 1's stored checks, newest first (automatic checks included)
 GET {{host}}/api/monitors/1/checks?limit=5
 
-### The sample monitor's uptime
+### Monitor 1's uptime
 GET {{host}}/api/monitors/1/uptime
 
-### Create a monitor (it gets id 2)
+### Create a monitor (it gets id 7, the first one after the samples)
 POST {{host}}/api/monitors
 Content-Type: application/json
 
@@ -38,13 +38,13 @@ Content-Type: application/json
 }
 
 ### Get the new monitor
-GET {{host}}/api/monitors/2
+GET {{host}}/api/monitors/7
 
 ### Check it: the page does not exist, so it is down with status 404
-POST {{host}}/api/monitors/2/check
+POST {{host}}/api/monitors/7/check
 
 ### Replace it with a monitor that expects a keyword
-PUT {{host}}/api/monitors/2
+PUT {{host}}/api/monitors/7
 Content-Type: application/json
 
 {
@@ -55,10 +55,10 @@ Content-Type: application/json
 }
 
 ### Check it again: the page answers but lacks the keyword, so it is still down
-POST {{host}}/api/monitors/2/check
+POST {{host}}/api/monitors/7/check
 
 ### Delete it
-DELETE {{host}}/api/monitors/2
+DELETE {{host}}/api/monitors/7
 
 ### Invalid input: 400 with the reason for each field
 POST {{host}}/api/monitors
