@@ -4,7 +4,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Version 1.1.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from three pages in the browser: a control room, a live monitor and a status page.
+> Version 1.2.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from the browser, where each service is shown in plain language and as a planet in a 3D view.
 
 ## The assignment
 
@@ -13,7 +13,7 @@ This project was built for a Java course assignment: create a Spring Boot applic
 | The assignment asks for | Where to find it |
 | ----------------------- | ---------------- |
 | A Spring Boot application with Maven | [`pom.xml`](pom.xml) and [`UptimeMonitorApplication`](src/main/java/io/github/sanadhamadd/uptimemonitor/UptimeMonitorApplication.java) |
-| Serving an HTTP call | Five controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) answer with JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) and [`DashboardController`](src/main/java/io/github/sanadhamadd/uptimemonitor/dashboard/DashboardController.java) answer with HTML pages |
+| Serving an HTTP call | Six controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java), [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) and [`RoomController`](src/main/java/io/github/sanadhamadd/uptimemonitor/room/RoomController.java) answer with text or JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) and [`PageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/pages/PageController.java) answer with HTML pages |
 | Calling an HTTP endpoint | From outside: the `curl` commands below, [`requests.http`](requests.http), and the [browser pages](#browser-pages), whose scripts call the API with `fetch`. From Java: [`HealthCheck`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/HealthCheck.java) calls a URL with Spring's `RestClient`, set up in [`CheckClientConfig`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckClientConfig.java) |
 | The application runs | One command, see [Run](#run) |
 | The endpoints are callable | See [How to call the endpoints](#how-to-call-the-endpoints) |
@@ -53,7 +53,7 @@ The application can also be packaged as a single jar file and run with Java alon
 ```
 
 ```bash
-java -jar target/api-uptime-monitor-1.1.0.jar
+java -jar target/api-uptime-monitor-1.2.0.jar
 ```
 
 Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so the sample monitors, which all call `localhost`, report `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
@@ -63,8 +63,7 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | Method | Path | What it does | Responses |
 | ------ | ---- | ------------ | --------- |
 | GET | `/` | The status page: an HTML page listing every monitor, its status and uptime | 200 |
-| GET | `/dashboard` | The control room: a page to manage monitors and try every endpoint | 200 |
-| GET | `/live` | The live monitor: a wall display to keep open | 200 |
+| GET | `/overview`, `/services`, `/services/{id}`, `/rooms`, `/rooms/{id}`, `/alerts`, `/history`, `/explorer` | The pages of the browser application, see [Browser pages](#browser-pages) | 200 |
 | GET | `/hello` | Returns a greeting; accepts an optional `name` parameter | 200 |
 | GET | `/api/monitors` | Lists all monitors | 200 |
 | GET | `/api/monitors/{id}` | Returns one monitor | 200, 404 |
@@ -74,6 +73,11 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | POST | `/api/monitors/{id}/check` | Calls the monitor's URL now and returns the result | 200, 404 |
 | GET | `/api/monitors/{id}/checks` | Lists the monitor's most recent checks, newest first; accepts an optional `limit` from 1 to 100 (default 20) | 200, 400, 404 |
 | GET | `/api/monitors/{id}/uptime` | Returns the uptime percentage, the average response time and the last check | 200, 404 |
+| GET | `/api/rooms` | Lists all rooms | 200 |
+| GET | `/api/rooms/{id}` | Returns one room | 200, 404 |
+| POST | `/api/rooms` | Creates a room | 201, 400 |
+| PUT | `/api/rooms/{id}` | Replaces a room | 200, 400, 404 |
+| DELETE | `/api/rooms/{id}` | Deletes a room; its monitors are kept | 204, 404 |
 
 A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds`: a whole number of seconds between 10 and 86400. The name is stored without surrounding spaces. It can also have an `expectedKeyword`: text the page must contain. It can name an `alertContact`, such as a person or a team address, who should hear when it goes down. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them. Giving a monitor a new URL starts its status and history afresh, because the old checks were of another address.
 
@@ -101,8 +105,8 @@ The application starts with six sample monitors. Each one watches a real part of
 | 1 | This application | `/hello` contains "Hello" | up |
 | 2 | Monitors API | `/api/monitors` answers 200 | up |
 | 3 | Status page | `/` contains "Status" | up |
-| 4 | Control room page | `/dashboard` contains "Uptime Control Room" | up |
-| 5 | Live monitor page | `/live` contains "Live monitor" | up |
+| 4 | Overview page | `/overview` contains "Overview" | up |
+| 5 | Services page | `/services` contains "Services" | up |
 | 6 | Missing page (fails on purpose) | `/no-such-page`, which does not exist | down, with `404` |
 
 Checking one makes the application call itself over HTTP. The last one is down on purpose, so there is always a failure and an alert to look at; delete it if you do not want it.
@@ -139,17 +143,43 @@ When the status changes, every notifier is told. The first check of a new monito
 
 Notifications are sent in the background, one at a time and in order, so a slow webhook never delays a check. A notifier that fails, such as a webhook that cannot be reached, is logged and skipped; the other notifiers carry on.
 
-Open `http://localhost:8080/` in a browser to see the status page. It lists every monitor's name, status, uptime, last response time and last check, and reloads itself every 30 seconds. It shows names but not URLs, because it stays open to anyone who can reach the application, even when an API key protects `/api`.
+Open `http://localhost:8080/` in a browser to see the status page. It lists every monitor's name, whether it is working, its uptime, last response time and last check, and reloads itself every 30 seconds. It shows names but not URLs, because it stays open to anyone who can reach the application, even when an API key protects `/api`.
+
+## Rooms
+
+A room is a named group of monitors that are looked at together, such as "Shop" or "Internal tools". A room has a `name` and a list of `monitorIds`. The list may be empty, a monitor can be in several rooms, and an id named twice counts once.
+
+- Deleting a room keeps its monitors.
+- Deleting a monitor takes it out of every room.
+- Naming a monitor that does not exist is refused with `400`.
+
+The application starts with two sample rooms: "Pages", holding the monitors of its pages, and "API", holding the monitors of its endpoints.
 
 ## Browser pages
 
-Three pages run in the browser. None of them holds data of its own: their scripts call the REST API with `fetch`, the browser's way of making an HTTP call, so they show the same results as `curl`.
+Open `http://localhost:8080/overview`. The browser application has one page per feature, listed in a sidebar that can be shortened to a rail of icons, and each page starts with a sentence that says what it is for. No page holds data of its own: their scripts call the REST API with `fetch`, the browser's way of making an HTTP call, so they show the same results as `curl`.
 
-- **Control room**, `http://localhost:8080/dashboard`: add, edit and delete services, check one now, read its history and uptime, and see an alert log of every time a service went down or came back, with who was alerted. Example buttons fill in a service that is up, one that is down, one with the wrong content, and two that the server refuses, so every case can be tried in a click. *Send a request* calls any endpoint with any method and body, and the *HTTP console* lists every call the page makes with its response. If the server needs an API key, enter it at the top right; the page keeps it for this browser tab only.
-- **Live monitor**, `http://localhost:8080/live`: a wall display meant to stay open. Each service is a tile with its status, an uptime ring, a line of its recent response times and a bar counting down to its next check, coloured green when up, amber when slower than one second, red when down and grey before its first check. New checks slide into a feed on the right, a red bar names every service that is down, and the tab's title and icon show the overall state, so it can be watched from a background tab.
-- **Status page**, `http://localhost:8080/`: the public summary described above.
+| Page | Address | What it is for |
+| ---- | ------- | -------------- |
+| Overview | `/overview` | Whether everything is working, in one sentence and in 3D, with what needs attention and the latest checks |
+| Services | `/services` | Every watched service as a card; add, change, delete or check one |
+| One service | `/services/{id}` | Its story, its speed over time and every recent check |
+| Rooms | `/rooms` | Groups of services; create, change or delete a group |
+| One room | `/rooms/{id}` | The services of one room in 3D, with a card for each |
+| Alerts | `/alerts` | Every time a service stopped working or came back, and who was told; sound and desktop notifications |
+| History | `/history` | Every stored check, filtered by service or result |
+| API explorer | `/explorer` | Send any request to the API, and see every call the pages have made |
+| Status page | `/` | The public summary described above |
 
-The pages use the Figtree and Source Code Pro fonts from Google Fonts; without an internet connection they fall back to the system fonts. The files are in `src/main/resources/static`.
+**Plain language.** A service card says what a person needs to know: "Working", "Online 100% of the time", "Fast, 22 ms", "The page loads and shows “Hello”", "If it breaks, we tell Backend team". A failed check is explained the same way, for example "The page cannot be found (error 404)" or "It did not answer in time". The status code and the server's own message are one click away under *Technical details*.
+
+**The 3D view.** On the Overview and in each room, the application is the glowing core and each service is a planet circling it: green when it works, amber when it answers slower than one second, red and flickering when it is down, grey before its first check. Services that are checked more often are on closer, faster orbits. Every real check is shown as the HTTP call it is: a spark carries the request, for example `GET /hello`, from the core to the planet and comes back with the response, for example `200 OK · 22 ms`, green if the service answered well and red if it did not. The last exchange is written out in a corner of the view. Drag to turn the view, click a planet to see its service, and use *Full screen* to fill the screen with it, for example on a wall display. The view is drawn with [Three.js](https://threejs.org), which Maven downloads as a WebJar and the application serves itself from `/webjars/three`, so the browser needs no internet connection for it. A browser that cannot draw 3D shows the same information in the cards.
+
+**Alerts in the browser.** While any page is open, a new alert appears at the bottom of the screen, the tab's title and icon show how many services are down, and the Alerts page can switch on a soft sound and desktop notifications.
+
+**API key.** If the server needs an API key, open *API key* at the bottom of the sidebar; the pages keep it for this browser tab only.
+
+The pages use the Figtree and Source Code Pro fonts from Google Fonts; without an internet connection they fall back to the system fonts. The files are in `src/main/resources/static`: one `.html` and one `.js` file per page, the shared `app.js` and `app.css`, and `orbit.js` for the 3D view.
 
 ## How to call the endpoints
 
@@ -231,6 +261,16 @@ curl "http://localhost:8080/api/monitors/1/checks?limit=0"
 
 The same calls are in [`requests.http`](requests.http). IntelliJ IDEA Ultimate and the REST Client extension for VS Code can open that file and send each request with one click.
 
+Rooms work the same way. List them, then create one that holds monitors 1 and 2:
+
+```bash
+curl http://localhost:8080/api/rooms
+```
+
+```bash
+curl -X POST http://localhost:8080/api/rooms -H "Content-Type: application/json" -d '{"name": "My room", "monitorIds": [1, 2]}'
+```
+
 ## Security
 
 A check makes the server call a URL that a client chose, so the application limits which URLs it will call. Without these limits, anyone who can reach the API could use it to reach addresses that only the server can reach, such as `localhost`, the internal network or a cloud metadata service.
@@ -250,7 +290,7 @@ A check makes the server call a URL that a client chose, so the application limi
 **API key.** By default the API is open, as the assignment needs. To require a key, set `uptime.api-key`; every call under `/api` must then send it in the `X-API-Key` header, or it gets `401`. `/hello` stays open. Set the key outside the repository, for example:
 
 ```bash
-UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.1.0.jar
+UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.2.0.jar
 ```
 
 ```bash
@@ -283,7 +323,8 @@ The code is in `src/main/java/io/github/sanadhamadd/uptimemonitor`, with one pac
 | `error` | Turning exceptions into HTTP error responses |
 | `notify` | The `Notifier` interface and its two implementations, `LogNotifier` and `WebhookNotifier` |
 | `statuspage` | The status page's controller; its HTML template is in `src/main/resources/templates/status.html` |
-| `dashboard` | The routes for the control room and the live monitor; their pages, styles and scripts are in `src/main/resources/static` |
+| `room` | Rooms: the entity, its repository, service and controller, the request and response records, and the sample rooms |
+| `pages` | The routes for the pages of the browser application; the pages, styles and scripts are in `src/main/resources/static` |
 
 A request passes through three layers: a controller receives the HTTP call, a service holds the logic, and a repository stores the data.
 
@@ -295,13 +336,14 @@ A request passes through three layers: a controller receives the HTTP call, a se
 | Packages | One package per feature, listed above |
 | Inheritance and abstract classes | `StatusCodeCheck` and `KeywordCheck` extend the abstract class `HealthCheck` and implement its abstract method `evaluate` |
 | Polymorphism | `CheckService` calls `run` on a `HealthCheck` without needing to know which subclass it is, and calls `notify` on every `Notifier` in a `List<Notifier>` without knowing how each one sends the news |
-| Interfaces | `Notifier` is implemented by `LogNotifier` and `WebhookNotifier`; `MonitorRepository` is an interface that extends `JpaRepository`; `SampleMonitorLoader` implements `ApplicationRunner`; `HostResolver` is a functional interface that tests replace with a lambda |
+| Interfaces | `Notifier` is implemented by `LogNotifier` and `WebhookNotifier`; `MonitorRepository` is an interface that extends `JpaRepository`; `SampleMonitorLoader` and `SampleRoomLoader` implement `ApplicationRunner`; `HostResolver` is a functional interface that tests replace with a lambda |
 | Custom exceptions | `MonitorNotFoundException` and `InvalidMonitorException`, turned into `404` and `400` responses by `ApiExceptionHandler` |
 | Collections and generics | `List<Monitor>` in `MonitorService`, `Map<String, String>` in `ApiExceptionHandler`, `Optional<CheckRecord>` in `CheckScheduler`, `JpaRepository<Monitor, Long>` |
 | Lambda expressions and streams | `orElseThrow(() -> ...)` in `MonitorService`, `map(MonitorResponse::from)` in `MonitorController`, and `filter`, `count` and `mapToLong(...).average()` to work out the uptime in `UptimeSummary` |
-| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody`; `@Scheduled` for the automatic checks in `CheckScheduler`; `@Controller` with a Thymeleaf template for the status page |
+| Spring Boot | `@RestController`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@RequestParam`, `@PathVariable` and `@RequestBody`; `@Scheduled` for the automatic checks in `CheckScheduler`; `@Controller` with a Thymeleaf template for the status page, and with `forward:` for the static pages in `PageController` |
 | Enums and records | `MonitorStatus` is an enum (`UNKNOWN`, `UP`, `DOWN`); `StatusChange`, `MonitorRequest` and `UptimeSummary` are records |
-| Maven | Dependencies and the build are defined in `pom.xml`; `./mvnw package` produces a runnable jar |
+| Maven | Dependencies and the build are defined in `pom.xml`; `./mvnw package` produces a runnable jar. Even the JavaScript library for the 3D view is a Maven dependency (a WebJar) |
+| Relations between entities | A `Room` holds many `Monitor`s and a monitor can be in many rooms (`@ManyToMany`); a `CheckRecord` belongs to one monitor (`@ManyToOne`) |
 
 ## Test
 

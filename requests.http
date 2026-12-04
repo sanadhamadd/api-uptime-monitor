@@ -12,6 +12,9 @@
 ### Status page (HTML; easier to read in a browser at http://localhost:8080/)
 GET {{host}}/
 
+### The browser application starts here (HTML; open http://localhost:8080/overview in a browser)
+GET {{host}}/overview
+
 ### Greeting
 GET {{host}}/hello?name=Sanad
 
@@ -75,5 +78,38 @@ POST {{host}}/api/monitors/999/check
 
 ### A limit outside 1 to 100: 400, naming the parameter
 GET {{host}}/api/monitors/1/checks?limit=0
+
+### List all rooms (contains the two sample rooms, "Pages" and "API")
+GET {{host}}/api/rooms
+
+### Create a room that holds monitors 1 and 2 (it gets id 3)
+POST {{host}}/api/rooms
+Content-Type: application/json
+
+{
+  "name": "My room",
+  "monitorIds": [1, 2]
+}
+
+### Replace the room: a new name and one monitor
+PUT {{host}}/api/rooms/3
+Content-Type: application/json
+
+{
+  "name": "Greeting only",
+  "monitorIds": [1]
+}
+
+### Delete the room; its monitors are kept
+DELETE {{host}}/api/rooms/3
+
+### A room that names a monitor which does not exist: 400
+POST {{host}}/api/rooms
+Content-Type: application/json
+
+{
+  "name": "Broken",
+  "monitorIds": [999]
+}
 
 ### Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.
