@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WebhookNotifierTest {
 
     private static final UptimeProperties PROPERTIES = new UptimeProperties(false, null,
-            DataSize.ofMegabytes(1), Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(4));
+            DataSize.ofMegabytes(1), Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(4), 1000);
 
     private static final StatusChange CHANGE = new StatusChange(7L, "Shop", "https://shop.example", "ops@shop.example",
             MonitorStatus.UP, MonitorStatus.DOWN, "Expected a 2xx status but got 503",

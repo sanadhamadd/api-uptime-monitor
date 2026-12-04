@@ -11,7 +11,6 @@ import io.github.sanadhamadd.uptimemonitor.security.UrlGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
@@ -49,18 +48,14 @@ public class CheckService {
     public CheckService(MonitorService monitorService, RestClient checkRestClient,
                         UrlGuard urlGuard, UptimeProperties properties,
                         CheckRecordRepository checkRecordRepository, List<Notifier> notifiers,
-                        @Value("${uptime.history-size:1000}") int historySize,
                         @Qualifier("notificationExecutor") ExecutorService notificationExecutor) {
-        if (historySize < 1) {
-            throw new IllegalArgumentException("uptime.history-size must be at least 1");
-        }
         this.monitorService = monitorService;
         this.restClient = checkRestClient;
         this.urlGuard = urlGuard;
         this.limits = CheckLimits.from(properties);
         this.checkRecordRepository = checkRecordRepository;
         this.notifiers = notifiers;
-        this.historySize = historySize;
+        this.historySize = properties.historySize();
         this.notificationExecutor = notificationExecutor;
     }
 

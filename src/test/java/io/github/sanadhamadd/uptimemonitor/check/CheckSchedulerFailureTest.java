@@ -54,8 +54,8 @@ class CheckSchedulerFailureTest {
         FailingChecks() {
             super(null, null, null,
                     new UptimeProperties(false, null, DataSize.ofKilobytes(1), Duration.ofSeconds(1),
-                            Duration.ofSeconds(1), Duration.ofSeconds(1)),
-                    null, List.of(), 1000, null);
+                            Duration.ofSeconds(1), Duration.ofSeconds(1), 1000),
+                    null, List.of(), null);
         }
 
         @Override
