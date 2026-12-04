@@ -4,7 +4,16 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
+**[Watch the short demo film](#watch-the-film)**
+
 > Version 1.2.1. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from the browser, where each service is shown in plain language and as a planet in a 3D view.
+
+## Watch the film
+
+https://github.com/user-attachments/assets/8b5db2b5-0b1c-41e5-8f9a-fdd98b7efd28
+
+A 45-second narrated explainer: what the application does, shown on its real pages, and how it works underneath: a
+time limit on every check, private addresses refused, and exactly one alert when a service goes down.
 
 ## The assignment
 
