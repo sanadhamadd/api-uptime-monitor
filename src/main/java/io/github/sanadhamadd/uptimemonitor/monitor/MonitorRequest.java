@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 /**
  * The JSON body a client sends to create or replace a monitor.
  * A record is an immutable class: its fields are set once and never change.
- * The expected keyword is optional and may be left out.
+ * The expected keyword and the alert contact are optional and may be left out.
  */
 public record MonitorRequest(
 
@@ -27,7 +27,10 @@ public record MonitorRequest(
         int intervalSeconds,
 
         @Size(max = Monitor.MAX_KEYWORD_LENGTH, message = "must be at most {max} characters")
-        String expectedKeyword) {
+        String expectedKeyword,
+
+        @Size(max = Monitor.MAX_CONTACT_LENGTH, message = "must be at most {max} characters")
+        String alertContact) {
 }
 
 // Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.

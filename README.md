@@ -4,7 +4,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Work in progress. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Each monitor knows whether it is up or down; when that changes, the application says so in its log and, if set up, through a webhook. A status page shows every monitor at a glance.
+> Work in progress. Monitors can be managed from the browser as well as the REST API. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Each monitor knows whether it is up or down; when that changes, the application says so in its log and, if set up, through a webhook. A status page shows every monitor at a glance.
 
 ## The assignment
 
@@ -14,7 +14,7 @@ This project was built for a Java course assignment: create a Spring Boot applic
 | ----------------------- | ---------------- |
 | A Spring Boot application with Maven | [`pom.xml`](pom.xml) and [`UptimeMonitorApplication`](src/main/java/io/github/sanadhamadd/uptimemonitor/UptimeMonitorApplication.java) |
 | Serving an HTTP call | Three controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) answer with JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) answers with an HTML page |
-| Calling an HTTP endpoint | From outside: the `curl` commands below and [`requests.http`](requests.http). From Java: [`HealthCheck`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/HealthCheck.java) calls a URL with Spring's `RestClient`, set up in [`CheckClientConfig`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckClientConfig.java) |
+| Calling an HTTP endpoint | From outside: the `curl` commands below, [`requests.http`](requests.http), and the [browser pages](#browser-pages), whose scripts call the API with `fetch`. From Java: [`HealthCheck`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/HealthCheck.java) calls a URL with Spring's `RestClient`, set up in [`CheckClientConfig`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckClientConfig.java) |
 | The application runs | One command, see [Run](#run) |
 | The endpoints are callable | See [How to call the endpoints](#how-to-call-the-endpoints) |
 
@@ -63,6 +63,8 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | Method | Path | What it does | Responses |
 | ------ | ---- | ------------ | --------- |
 | GET | `/` | The status page: an HTML page listing every monitor, its status and uptime | 200 |
+| GET | `/dashboard` | The control room: a page to manage monitors and try every endpoint | 200 |
+| GET | `/live` | The live monitor: a wall display to keep open | 200 |
 | GET | `/hello` | Returns a greeting; accepts an optional `name` parameter | 200 |
 | GET | `/api/monitors` | Lists all monitors | 200 |
 | GET | `/api/monitors/{id}` | Returns one monitor | 200, 404 |
@@ -73,7 +75,7 @@ Started this way, the application uses the safe defaults: checks may not call `l
 | GET | `/api/monitors/{id}/checks` | Lists the monitor's most recent checks, newest first; accepts an optional `limit` from 1 to 100 (default 20) | 200, 400, 404 |
 | GET | `/api/monitors/{id}/uptime` | Returns the uptime percentage, the average response time and the last check | 200, 404 |
 
-A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them.
+A monitor has a `name`, a `url` that starts with `http://` or `https://`, and an `intervalSeconds` between 10 and 86400. It can also have an `expectedKeyword`: text the page must contain. It can name an `alertContact`, such as a person or a team address, who should hear when it goes down. A URL that breaks one of the [security](#security) rules is refused with `400`. The API also returns each monitor's `status` (`UNKNOWN`, `UP` or `DOWN`) and `statusChangedAt`; only checks change them.
 
 When an API key is set, every `/api` call without it returns `401`; see [Security](#security).
 
@@ -90,7 +92,18 @@ Redirects are not followed: a URL that answers `301` or `302` is reported as dow
 
 The check endpoint answers `200` whether the URL is up or down. The result is in the body: `up`, `statusCode`, `responseTimeMillis`, `message` and `checkedAt`. When the URL does not answer at all, `statusCode` is `null` and the message gives a general reason: `No response: connection failed`, `timed out`, `blocked target` or `invalid URL`.
 
-The application starts with one sample monitor, with id 1, that watches the application's own `/hello` endpoint. Checking it makes the application call itself over HTTP, so it works without an internet connection.
+The application starts with six sample monitors. Each one watches a real part of the application itself, so it works without an internet connection:
+
+| Id | Monitor | Watches | Expected |
+| -- | ------- | ------- | -------- |
+| 1 | This application | `/hello` contains "Hello" | up |
+| 2 | Monitors API | `/api/monitors` answers 200 | up |
+| 3 | Status page | `/` contains "Status" | up |
+| 4 | Control room page | `/dashboard` contains "Uptime Control Room" | up |
+| 5 | Live monitor page | `/live` contains "Live monitor" | up |
+| 6 | Missing page (fails on purpose) | `/no-such-page`, which does not exist | down, with `404` |
+
+Checking one makes the application call itself over HTTP. The last one is down on purpose, so there is always a failure and an alert to look at; delete it if you do not want it.
 
 ## Automatic checks and history
 
@@ -126,6 +139,16 @@ A notifier that fails, such as a webhook that cannot be reached, is logged and s
 
 Open `http://localhost:8080/` in a browser to see the status page. It lists every monitor's name, status, uptime, last response time and last check, and reloads itself every 30 seconds. It shows names but not URLs, because it stays open to anyone who can reach the application, even when an API key protects `/api`.
 
+## Browser pages
+
+Three pages run in the browser. None of them holds data of its own: their scripts call the REST API with `fetch`, the browser's way of making an HTTP call, so they show the same results as `curl`.
+
+- **Control room**, `http://localhost:8080/dashboard`: add, edit and delete services, check one now, read its history and uptime, and see an alert log of every time a service went down or came back, with who was alerted. Example buttons fill in a service that is up, one that is down, one with the wrong content, and two that the server refuses, so every case can be tried in a click. *Send a request* calls any endpoint with any method and body, and the *HTTP console* lists every call the page makes with its response. If the server needs an API key, enter it at the top right; the page keeps it for this browser tab only.
+- **Live monitor**, `http://localhost:8080/live`: a wall display meant to stay open. Each service is a tile with its status, an uptime ring, a line of its recent response times and a bar counting down to its next check, coloured green when up, amber when slower than one second, red when down and grey before its first check. New checks slide into a feed on the right, a red bar names every service that is down, and the tab's title and icon show the overall state, so it can be watched from a background tab.
+- **Status page**, `http://localhost:8080/`: the public summary described above.
+
+The pages use the Figtree and Source Code Pro fonts from Google Fonts; without an internet connection they fall back to the system fonts. The files are in `src/main/resources/static`.
+
 ## How to call the endpoints
 
 With the application running, open `http://localhost:8080/hello` in a browser, or use `curl`:
@@ -134,19 +157,19 @@ With the application running, open `http://localhost:8080/hello` in a browser, o
 curl "http://localhost:8080/hello?name=Sanad"
 ```
 
-List all monitors. The list contains the sample monitor:
+List all monitors. The list contains the six sample monitors:
 
 ```bash
 curl http://localhost:8080/api/monitors
 ```
 
-Check the sample monitor. The application calls its own `/hello` endpoint and reports it as up:
+Check monitor 1. The application calls its own `/hello` endpoint and reports it as up:
 
 ```bash
 curl -X POST http://localhost:8080/api/monitors/1/check
 ```
 
-List the sample monitor's stored checks, then its uptime. Both include the automatic checks, so the numbers grow while the application runs:
+List monitor 1's stored checks, then its uptime. Both include the automatic checks, so the numbers grow while the application runs:
 
 ```bash
 curl "http://localhost:8080/api/monitors/1/checks?limit=5"
@@ -156,7 +179,7 @@ curl "http://localhost:8080/api/monitors/1/checks?limit=5"
 curl http://localhost:8080/api/monitors/1/uptime
 ```
 
-Create a monitor. It gets id 2:
+Create a monitor. It gets id 7, the first one after the samples:
 
 ```bash
 curl -i -X POST http://localhost:8080/api/monitors -H "Content-Type: application/json" -d '{"name": "Missing page", "url": "http://localhost:8080/no-such-page", "intervalSeconds": 60}'
@@ -165,27 +188,27 @@ curl -i -X POST http://localhost:8080/api/monitors -H "Content-Type: application
 Get it, then check it. The page does not exist, so the check reports it as down with status 404:
 
 ```bash
-curl http://localhost:8080/api/monitors/2
+curl http://localhost:8080/api/monitors/7
 ```
 
 ```bash
-curl -X POST http://localhost:8080/api/monitors/2/check
+curl -X POST http://localhost:8080/api/monitors/7/check
 ```
 
 Replace it with a monitor that expects a keyword, and check again. The page answers, but it does not contain the keyword, so it is still down:
 
 ```bash
-curl -X PUT http://localhost:8080/api/monitors/2 -H "Content-Type: application/json" -d '{"name": "Wrong content", "url": "http://localhost:8080/hello", "intervalSeconds": 120, "expectedKeyword": "Goodbye"}'
+curl -X PUT http://localhost:8080/api/monitors/7 -H "Content-Type: application/json" -d '{"name": "Wrong content", "url": "http://localhost:8080/hello", "intervalSeconds": 120, "expectedKeyword": "Goodbye"}'
 ```
 
 ```bash
-curl -X POST http://localhost:8080/api/monitors/2/check
+curl -X POST http://localhost:8080/api/monitors/7/check
 ```
 
 Delete it:
 
 ```bash
-curl -i -X DELETE http://localhost:8080/api/monitors/2
+curl -i -X DELETE http://localhost:8080/api/monitors/7
 ```
 
 Invalid input returns `400` with the reason for each field, and an unknown id returns `404`:
@@ -257,6 +280,7 @@ The code is in `src/main/java/io/github/sanadhamadd/uptimemonitor`, with one pac
 | `error` | Turning exceptions into HTTP error responses |
 | `notify` | The `Notifier` interface and its two implementations, `LogNotifier` and `WebhookNotifier` |
 | `statuspage` | The status page's controller; its HTML template is in `src/main/resources/templates/status.html` |
+| `dashboard` | The routes for the control room and the live monitor; their pages, styles and scripts are in `src/main/resources/static` |
 
 A request passes through three layers: a controller receives the HTTP call, a service holds the logic, and a repository stores the data.
 

@@ -21,7 +21,8 @@ import java.time.Instant;
  * constructor, so a monitor can never hold invalid values.
  *
  * The expected keyword is optional. When it is set, the monitored page must
- * contain that text to count as up.
+ * contain that text to count as up. The alert contact is optional too: who
+ * should hear when the monitor goes down, such as a person or a team address.
  *
  * The status says whether the URL was up at the most recent check. Only the
  * checks change it, through {@link MonitorService#recordStatus}.
@@ -34,6 +35,7 @@ public class Monitor {
     public static final int MAX_NAME_LENGTH = 100;
     public static final int MAX_URL_LENGTH = 2000;
     public static final int MAX_KEYWORD_LENGTH = 200;
+    public static final int MAX_CONTACT_LENGTH = 200;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,6 +47,8 @@ public class Monitor {
     private int intervalSeconds;
     @Column(length = MAX_KEYWORD_LENGTH)
     private String expectedKeyword;
+    @Column(length = MAX_CONTACT_LENGTH)
+    private String alertContact;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private MonitorStatus status = MonitorStatus.UNKNOWN;
@@ -59,11 +63,17 @@ public class Monitor {
         this(name, url, intervalSeconds, null);
     }
 
+    /** Creates a monitor without an alert contact. */
     public Monitor(String name, String url, int intervalSeconds, String expectedKeyword) {
-        update(name, url, intervalSeconds, expectedKeyword);
+        this(name, url, intervalSeconds, expectedKeyword, null);
     }
 
-    public void update(String name, String url, int intervalSeconds, String expectedKeyword) {
+    public Monitor(String name, String url, int intervalSeconds, String expectedKeyword, String alertContact) {
+        update(name, url, intervalSeconds, expectedKeyword, alertContact);
+    }
+
+    public void update(String name, String url, int intervalSeconds, String expectedKeyword,
+                       String alertContact) {
         if (name == null || name.isBlank()) {
             throw new InvalidMonitorException("The monitor name must not be blank");
         }
@@ -77,6 +87,10 @@ public class Monitor {
             throw new InvalidMonitorException(
                     "The expected keyword must be at most " + MAX_KEYWORD_LENGTH + " characters");
         }
+        if (alertContact != null && alertContact.length() > MAX_CONTACT_LENGTH) {
+            throw new InvalidMonitorException(
+                    "The alert contact must be at most " + MAX_CONTACT_LENGTH + " characters");
+        }
         if (intervalSeconds < MIN_INTERVAL_SECONDS) {
             throw new InvalidMonitorException(
                     "The check interval must be at least " + MIN_INTERVAL_SECONDS + " seconds");
@@ -85,7 +99,12 @@ public class Monitor {
         this.url = url;
         this.intervalSeconds = intervalSeconds;
         // A blank keyword means the same as no keyword.
-        this.expectedKeyword = (expectedKeyword == null || expectedKeyword.isBlank()) ? null : expectedKeyword;
+        this.expectedKeyword = blankToNull(expectedKeyword);
+        this.alertContact = blankToNull(alertContact);
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.strip();
     }
 
     /** True when the URL can be parsed and names a host, so an HTTP call to it is possible. */
@@ -117,6 +136,11 @@ public class Monitor {
     /** Returns the text the page must contain, or null when there is none. */
     public String getExpectedKeyword() {
         return expectedKeyword;
+    }
+
+    /** Returns who should hear when the monitor goes down, or null when nobody is named. */
+    public String getAlertContact() {
+        return alertContact;
     }
 
     public MonitorStatus getStatus() {

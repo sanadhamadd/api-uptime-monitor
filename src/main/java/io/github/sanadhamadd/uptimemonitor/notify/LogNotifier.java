@@ -13,10 +13,13 @@ public class LogNotifier implements Notifier {
 
     @Override
     public void notify(StatusChange change) {
+        String alerting = change.alertContact() == null ? "" : " (alert for " + change.alertContact() + ")";
         if (change.wentDown()) {
-            log.warn("Monitor {} '{}' is DOWN: {}", change.monitorId(), change.monitorName(), change.message());
+            log.warn("Monitor {} '{}' is DOWN: {}{}", change.monitorId(), change.monitorName(),
+                    change.message(), alerting);
         } else {
-            log.info("Monitor {} '{}' is back UP: {}", change.monitorId(), change.monitorName(), change.message());
+            log.info("Monitor {} '{}' is back UP: {}{}", change.monitorId(), change.monitorName(),
+                    change.message(), alerting);
         }
     }
 }

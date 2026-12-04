@@ -40,7 +40,7 @@ class MonitorTest {
         Monitor monitor = new Monitor("Example", "https://example.com", 60);
 
         assertThrows(IllegalArgumentException.class,
-                () -> monitor.update("Changed", "not-a-url", 30, null));
+                () -> monitor.update("Changed", "not-a-url", 30, null, null));
 
         assertEquals("Example", monitor.getName());
         assertEquals(60, monitor.getIntervalSeconds());
@@ -74,6 +74,22 @@ class MonitorTest {
                 () -> new Monitor("Bad character", "http://localhost:8080/hello?name=a|b", 60));
         assertThrows(InvalidMonitorException.class,
                 () -> new Monitor("No host", "http://", 60));
+    }
+
+    @Test
+    void keepsTheAlertContactAndTreatsABlankOneAsNone() {
+        assertEquals("ops@shop.example",
+                new Monitor("Shop", "https://shop.example", 60, null, "  ops@shop.example ").getAlertContact());
+        assertNull(new Monitor("Shop", "https://shop.example", 60, null, " ").getAlertContact());
+        assertNull(new Monitor("Shop", "https://shop.example", 60).getAlertContact());
+    }
+
+    @Test
+    void rejectsAnAlertContactThatIsTooLong() {
+        String tooLong = "a".repeat(Monitor.MAX_CONTACT_LENGTH + 1);
+
+        assertThrows(InvalidMonitorException.class,
+                () -> new Monitor("Shop", "https://shop.example", 60, null, tooLong));
     }
 }
 

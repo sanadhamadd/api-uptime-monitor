@@ -133,6 +133,16 @@ class MonitorStatusTests {
     }
 
     @Test
+    void theChangeNamesWhoToAlert() {
+        Monitor monitor = monitorRepository.save(new Monitor("Shop", "http://localhost:" + port + "/no-such-page",
+                60, null, "ops@shop.example"));
+
+        checkService.check(monitor.getId());
+
+        assertEquals("ops@shop.example", recorder.changes.get(0).alertContact());
+    }
+
+    @Test
     void theStatusAndTheTimeItChangedAreShownInTheApi() {
         Monitor monitor = save("/no-such-page");
         checkService.check(monitor.getId());
@@ -148,7 +158,7 @@ class MonitorStatusTests {
     }
 
     private void moveTo(Monitor monitor, String path) {
-        monitorService.update(monitor.getId(), "Test", "http://localhost:" + port + path, 60, null);
+        monitorService.update(monitor.getId(), "Test", "http://localhost:" + port + path, 60, null, null);
     }
 
     private MonitorStatus statusOf(Monitor monitor) {

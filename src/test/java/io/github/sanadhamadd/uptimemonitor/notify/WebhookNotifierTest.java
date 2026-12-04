@@ -20,6 +20,7 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,7 +36,7 @@ class WebhookNotifierTest {
     private static final UptimeProperties PROPERTIES = new UptimeProperties(false, null,
             DataSize.ofMegabytes(1), Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(4));
 
-    private static final StatusChange CHANGE = new StatusChange(7L, "Shop", "https://shop.example",
+    private static final StatusChange CHANGE = new StatusChange(7L, "Shop", "https://shop.example", "ops@shop.example",
             MonitorStatus.UP, MonitorStatus.DOWN, "Expected a 2xx status but got 503",
             Instant.parse("2026-11-30T12:00:00Z"));
 
@@ -54,6 +55,8 @@ class WebhookNotifierTest {
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
         });
+        // Each request is handled on its own thread, so the server never waits on itself.
+        server.setExecutor(Executors.newCachedThreadPool());
         server.start();
     }
 
@@ -80,6 +83,7 @@ class WebhookNotifierTest {
         String body = receivedBody.get();
         assertTrue(body.contains("\"monitorId\":7"), body);
         assertTrue(body.contains("\"monitorName\":\"Shop\""), body);
+        assertTrue(body.contains("\"alertContact\":\"ops@shop.example\""), body);
         assertTrue(body.contains("\"from\":\"UP\""), body);
         assertTrue(body.contains("\"to\":\"DOWN\""), body);
         assertTrue(body.contains("\"changedAt\":\"2026-11-30T12:00:00Z\""), body);

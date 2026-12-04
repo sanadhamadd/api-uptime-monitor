@@ -30,15 +30,17 @@ public class MonitorService {
                 .orElseThrow(() -> new MonitorNotFoundException(id));
     }
 
-    public Monitor create(String name, String url, int intervalSeconds, String expectedKeyword) {
+    public Monitor create(String name, String url, int intervalSeconds, String expectedKeyword,
+                          String alertContact) {
         checkUrl(url);
-        return monitorRepository.save(new Monitor(name, url, intervalSeconds, expectedKeyword));
+        return monitorRepository.save(new Monitor(name, url, intervalSeconds, expectedKeyword, alertContact));
     }
 
-    public Monitor update(Long id, String name, String url, int intervalSeconds, String expectedKeyword) {
+    public Monitor update(Long id, String name, String url, int intervalSeconds, String expectedKeyword,
+                          String alertContact) {
         Monitor monitor = findById(id);
         checkUrl(url);
-        monitor.update(name, url, intervalSeconds, expectedKeyword);
+        monitor.update(name, url, intervalSeconds, expectedKeyword, alertContact);
         return monitorRepository.save(monitor);
     }
 
@@ -59,6 +61,7 @@ public class MonitorService {
             return Optional.empty();
         }
         return Optional.of(new StatusChange(monitor.getId(), monitor.getName(), monitor.getUrl(),
+                monitor.getAlertContact(),
                 before, after, message, checkedAt));
     }
 

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Uptime Control Room</title>
+    <!-- Figtree is a free stand-in for MongoDB's Euclid Circular A; Source Code Pro is MongoDB's code font.
+         Without internet the page falls back to the system fonts. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/theme.css">
+    <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+<header class="top">
+    <div>
+        <h1>Uptime Control Room</h1>
+        <p class="muted">Every service you own, checked around the clock. Built on the API Uptime Monitor REST API.</p>
+    </div>
+    <div class="top-tools">
+        <span class="live" id="live"><span class="live-dot"></span><span id="live-text">Connecting…</span></span>
+        <nav class="nav" aria-label="Pages">
+            <a class="here" href="/dashboard">Control room</a>
+            <a href="/live">Live monitor</a>
+            <a href="/">Status page</a>
+        </nav>
+        <label class="key">
+            <span>API key</span>
+            <input id="api-key" type="password" autocomplete="off" placeholder="only if the server needs one">
+        </label>
+    </div>
+</header>
+
+<section id="banner" class="banner unknown" aria-live="polite">
+    <span class="banner-light"></span>
+    <div>
+        <strong id="banner-title">Loading services…</strong>
+        <span id="banner-detail" class="muted"></span>
+    </div>
+    <button id="notify-button" class="button ghost" type="button">Turn on desktop alerts</button>
+</section>
+
+<main class="layout">
+    <section class="panel services-panel">
+        <div class="panel-head">
+            <h2>Services</h2>
+            <span class="muted" id="service-count"></span>
+        </div>
+        <p class="muted small">Each card is a monitor. Bars show its last 30 checks, oldest on the left.</p>
+        <div id="services" class="services"></div>
+    </section>
+
+    <aside class="side">
+        <section class="panel">
+            <div class="panel-head">
+                <h2 id="form-title">Add a service</h2>
+                <button id="form-cancel" class="button ghost small-button" type="button" hidden>Cancel</button>
+            </div>
+            <form id="monitor-form" novalidate>
+                <p id="form-error" class="form-error" hidden></p>
+                <label>Name <input name="name" placeholder="Online shop" required></label>
+                <span class="field-error" data-for="name"></span>
+                <label>Web address <input name="url" placeholder="https://shop.example.com" required></label>
+                <span class="field-error" data-for="url"></span>
+                <div class="row">
+                    <label>Check every (seconds) <input name="intervalSeconds" type="number" value="60" min="10" max="86400"></label>
+                    <label>Must contain (optional) <input name="expectedKeyword" placeholder="Welcome"></label>
+                </div>
+                <span class="field-error" data-for="intervalSeconds"></span>
+                <span class="field-error" data-for="expectedKeyword"></span>
+                <label>Who to alert (optional) <input name="alertContact" placeholder="Sara, on call: ops@shop.example"></label>
+                <span class="field-error" data-for="alertContact"></span>
+                <button class="button primary" type="submit" id="form-submit">Add service</button>
+            </form>
+            <div class="examples">
+                <p class="muted small">Try an example to see each case:</p>
+                <div class="chips" id="examples"></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Alert log</h2>
+                <span class="muted small">from each service's last 100 checks</span>
+            </div>
+            <ol id="alerts" class="alerts"></ol>
+        </section>
+    </aside>
+</main>
+
+<section class="panel" id="details" hidden>
+    <div class="panel-head">
+        <h2 id="details-title">Service details</h2>
+        <button class="button ghost small-button" type="button" id="details-close">Close</button>
+    </div>
+    <div class="stats" id="details-stats"></div>
+    <div class="history-tools">
+        <label>Show the last <input id="history-limit" type="number" value="20"> checks</label>
+        <button class="button ghost small-button" type="button" id="history-load">Load</button>
+        <span class="muted small">The API accepts 1 to 100; try 0 or 101 to see its 400 error.</span>
+    </div>
+    <p id="history-error" class="form-error" hidden></p>
+    <table class="history">
+        <thead><tr><th>Checked at</th><th>Result</th><th>Status code</th><th>Response time</th><th>Message</th></tr></thead>
+        <tbody id="history-rows"></tbody>
+    </table>
+</section>
+
+<section class="layout bottom">
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Send a request</h2>
+            <span class="muted small">call any endpoint yourself</span>
+        </div>
+        <form id="request-form" class="request-form">
+            <div class="row">
+                <select name="method" aria-label="HTTP method">
+                    <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+                </select>
+                <input name="path" value="/hello?name=Sanad" aria-label="Path">
+                <button class="button primary" type="submit">Send</button>
+            </div>
+            <textarea name="body" rows="4" placeholder='JSON body for POST and PUT, for example {"name": "Shop", "url": "https://shop.example", "intervalSeconds": 60}' aria-label="Request body"></textarea>
+        </form>
+        <div class="chips" id="request-examples"></div>
+        <pre id="request-result" class="result muted">The response appears here.</pre>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>HTTP console</h2>
+            <label class="muted small check"><input type="checkbox" id="show-auto"> show automatic refreshes</label>
+        </div>
+        <p class="muted small">Every call this page makes to the API, newest first. Click one to see its response.</p>
+        <ol id="console" class="console"></ol>
+    </section>
+</section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/dashboard.js"></script>
+</body>
+</html>
+
+<!-- Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE. -->

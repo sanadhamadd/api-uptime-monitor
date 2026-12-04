@@ -306,6 +306,32 @@ class MonitorControllerTests {
 
         assertEquals(0, monitorRepository.count());
     }
+
+    @Test
+    void createStoresTheAlertContact() throws Exception {
+        String body = """
+                {"name": "Shop", "url": "https://example.com", "intervalSeconds": 60, "alertContact": "Sara, ops@shop.example"}
+                """;
+
+        mockMvc.perform(post("/api/monitors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.alertContact").value("Sara, ops@shop.example"));
+    }
+
+    @Test
+    void createReturns400ForAnAlertContactThatIsTooLong() throws Exception {
+        String body = """
+                {"name": "Shop", "url": "https://example.com", "intervalSeconds": 60, "alertContact": "%s"}
+                """.formatted("a".repeat(Monitor.MAX_CONTACT_LENGTH + 1));
+
+        mockMvc.perform(post("/api/monitors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.alertContact").exists());
+    }
 }
 
 // Copyright (c) 2026 Sanad Hamad. All rights reserved. See LICENSE.

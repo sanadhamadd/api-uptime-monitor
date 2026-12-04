@@ -5,22 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- Reload the page every 30 seconds to show new checks -->
     <meta http-equiv="refresh" content="30">
+    <!--/* Figtree is a free stand-in for MongoDB's Euclid Circular A; Source Code Pro is MongoDB's code font.
+         Without internet the page falls back to the system fonts. */-->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Code+Pro:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/theme.css">
     <title>API Uptime Monitor – Status</title>
     <style>
-        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #1f2328; }
-        h1 { margin-bottom: 0.25rem; }
-        .muted { color: #59636e; font-size: 0.9rem; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
-        th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid #d1d9e0; }
-        th { font-size: 0.85rem; color: #59636e; font-weight: 600; }
-        .status { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 600; }
-        .UP { background: #dafbe1; color: #116329; }
-        .DOWN { background: #ffebe9; color: #a40e26; }
-        .UNKNOWN { background: #eff2f5; color: #59636e; }
+        main { margin: 2rem auto; max-width: 64rem; padding: 0 1rem; }
+        h1 { margin: 1.2rem 0 0.25rem; font-weight: 800; }
+        .muted { color: var(--muted); font-size: 0.9rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; background: var(--panel);
+                border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+        th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
+        th { font-size: 0.85rem; color: var(--muted); font-weight: 600; background: var(--panel-2); }
+        .status { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 700; }
+        .UP { background: var(--up-bg); color: var(--up-strong); }
+        .DOWN { background: var(--down); color: #fff; }
+        .UNKNOWN { background: var(--unknown-bg); color: var(--unknown); }
     </style>
 </head>
 <body>
+<main>
 <h1>Status</h1>
+<nav class="nav" aria-label="Pages"><a href="/dashboard">Control room</a><a href="/live">Live monitor</a><a class="here" href="/">Status page</a></nav>
 <p class="muted">Every monitor and its most recent check. Updated <span th:text="${generatedAt}">now</span>; this page reloads every 30 seconds.</p>
 
 <p th:if="${rows.isEmpty()}">There are no monitors yet. Create one with <code>POST /api/monitors</code>.</p>
@@ -47,6 +56,7 @@
     </tr>
     </tbody>
 </table>
+</main>
 </body>
 </html>
 

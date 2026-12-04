@@ -54,7 +54,7 @@ class CheckHistoryTests {
     void everyCheckIsStoredAndListedNewestFirst() {
         Monitor monitor = save("/hello", null);
         post("/check", monitor);
-        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null);
+        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null, null);
         post("/check", monitor);
 
         JsonNode history = get("/checks", monitor).getBody();
@@ -102,7 +102,7 @@ class CheckHistoryTests {
     void uptimeIsTheShareOfChecksThatWereUp() {
         Monitor monitor = save("/hello", null);
         post("/check", monitor);
-        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null);
+        monitorService.update(monitor.getId(), "Now down", url("/no-such-page"), 60, null, null);
         post("/check", monitor);
 
         JsonNode uptime = get("/uptime", monitor).getBody();

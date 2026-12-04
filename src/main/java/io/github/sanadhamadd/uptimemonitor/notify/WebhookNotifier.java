@@ -32,6 +32,9 @@ public class WebhookNotifier implements Notifier {
                            UptimeProperties properties, RestClient.Builder restClientBuilder) {
         this.webhookUrl = parse(webhookUrl);
         HttpClient httpClient = HttpClient.newBuilder()
+                // Plain HTTP/1.1: without this the client first offers to upgrade to HTTP/2,
+                // which some simple webhook receivers do not answer cleanly.
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
