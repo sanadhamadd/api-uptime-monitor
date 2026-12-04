@@ -4,7 +4,7 @@
 
 A Spring Boot application that monitors the availability of HTTP endpoints and serves the results through a REST API.
 
-> Work in progress. Monitors can be managed from the browser as well as the REST API. Monitors can be created, listed, updated, deleted and checked on demand through the REST API. They are also checked automatically at their own interval, and every check is stored, so each monitor has a history and an uptime percentage. Each monitor knows whether it is up or down; when that changes, the application says so in its log and, if set up, through a webhook. A status page shows every monitor at a glance.
+> Version 1.0.0. Add the websites and services you want watched, and the application checks each one over HTTP at its own interval, keeps every result, works out its uptime, and says when one goes down or comes back up. Everything can be done from the REST API or from three pages in the browser: a control room, a live monitor and a status page.
 
 ## The assignment
 
@@ -13,7 +13,7 @@ This project was built for a Java course assignment: create a Spring Boot applic
 | The assignment asks for | Where to find it |
 | ----------------------- | ---------------- |
 | A Spring Boot application with Maven | [`pom.xml`](pom.xml) and [`UptimeMonitorApplication`](src/main/java/io/github/sanadhamadd/uptimemonitor/UptimeMonitorApplication.java) |
-| Serving an HTTP call | Three controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) answer with JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) answers with an HTML page |
+| Serving an HTTP call | Five controllers: [`HelloController`](src/main/java/io/github/sanadhamadd/uptimemonitor/hello/HelloController.java), [`MonitorController`](src/main/java/io/github/sanadhamadd/uptimemonitor/monitor/MonitorController.java) and [`CheckController`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckController.java) answer with JSON; [`StatusPageController`](src/main/java/io/github/sanadhamadd/uptimemonitor/statuspage/StatusPageController.java) and [`DashboardController`](src/main/java/io/github/sanadhamadd/uptimemonitor/dashboard/DashboardController.java) answer with HTML pages |
 | Calling an HTTP endpoint | From outside: the `curl` commands below, [`requests.http`](requests.http), and the [browser pages](#browser-pages), whose scripts call the API with `fetch`. From Java: [`HealthCheck`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/HealthCheck.java) calls a URL with Spring's `RestClient`, set up in [`CheckClientConfig`](src/main/java/io/github/sanadhamadd/uptimemonitor/check/CheckClientConfig.java) |
 | The application runs | One command, see [Run](#run) |
 | The endpoints are callable | See [How to call the endpoints](#how-to-call-the-endpoints) |
@@ -36,7 +36,7 @@ On Windows, use `mvnw.cmd spring-boot:run`.
 
 The application starts on `http://localhost:8080`. Stop it with `Ctrl+C`.
 
-`./mvnw spring-boot:run` starts the application with the `dev` profile, which lets checks call `localhost`. That is what the sample monitor and the examples below need; see [Security](#security).
+`./mvnw spring-boot:run` starts the application with the `dev` profile, which lets checks call `localhost`. That is what the sample monitors and the examples below need; see [Security](#security).
 
 In IntelliJ IDEA, open the project folder, wait for Maven to finish loading, then pick **Uptime Monitor (dev)** in the run menu at the top of the window and click Run. That shared run configuration, in the `.run` folder, starts `UptimeMonitorApplication` with the `dev` profile. Running the `main` method another way starts the application without it, with the safe defaults described below.
 
@@ -53,10 +53,10 @@ The application can also be packaged as a single jar file and run with Java alon
 ```
 
 ```bash
-java -jar target/api-uptime-monitor-0.1.0.jar
+java -jar target/api-uptime-monitor-1.0.0.jar
 ```
 
-Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so checking the sample monitor reports `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
+Started this way, the application uses the safe defaults: checks may not call `localhost` or other private addresses, so the sample monitors, which all call `localhost`, report `blocked target`. To run the examples below against a jar, add `--spring.profiles.active=dev`.
 
 ## Endpoints
 
@@ -107,7 +107,7 @@ Checking one makes the application call itself over HTTP. The last one is down o
 
 ## Automatic checks and history
 
-Once the application is running, it checks every monitor on its own: a monitor is checked as soon as it is created, and again each time its `intervalSeconds` have passed since its last check. The sample monitor is therefore checked once a minute.
+Once the application is running, it checks every monitor on its own: a monitor is checked as soon as it is created, and again each time its `intervalSeconds` have passed since its last check. Monitor 1 is therefore checked once a minute, and the other samples every 15 to 30 seconds.
 
 Every check is stored, whether it was automatic or requested with `POST /api/monitors/{id}/check`:
 
@@ -248,7 +248,7 @@ A check makes the server call a URL that a client chose, so the application limi
 **API key.** By default the API is open, as the assignment needs. To require a key, set `uptime.api-key`; every call under `/api` must then send it in the `X-API-Key` header, or it gets `401`. `/hello` stays open. Set the key outside the repository, for example:
 
 ```bash
-UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-0.1.0.jar
+UPTIME_API_KEY=change-me java -jar target/api-uptime-monitor-1.0.0.jar
 ```
 
 ```bash
